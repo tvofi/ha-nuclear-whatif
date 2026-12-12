@@ -9,3 +9,4 @@ htmlcov/
 .whatif_cache.json
 *.whatif.json
 .storage/
+*.bundle

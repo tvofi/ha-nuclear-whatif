@@ -28,7 +28,7 @@ from nuclear_whatif.engine import (
 )
 from nuclear_whatif.engine.api import DataClient
 
-UA = "nuclear-whatif-cli (+https://github.com/tvofi-seat-author/ha-nuclear-whatif)"
+UA = "nuclear-whatif-cli (+https://github.com/tvofi/ha-nuclear-whatif)"
 
 
 async def fetch(cache: dict, day: dt.date, de_full: bool) -> None:

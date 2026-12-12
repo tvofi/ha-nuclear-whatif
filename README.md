@@ -4,8 +4,8 @@
 
 # Nuclear What-If Prices
 
-[![CI](https://github.com/tvofi-seat-author/ha-nuclear-whatif/actions/workflows/ci.yml/badge.svg)](https://github.com/tvofi-seat-author/ha-nuclear-whatif/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/tvofi-seat-author/ha-nuclear-whatif)](https://github.com/tvofi-seat-author/ha-nuclear-whatif/releases)
+[![CI](https://github.com/tvofi/ha-nuclear-whatif/actions/workflows/ci.yml/badge.svg)](https://github.com/tvofi/ha-nuclear-whatif/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tvofi/ha-nuclear-whatif)](https://github.com/tvofi/ha-nuclear-whatif/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 **What would today's electricity price be if Sweden had kept its closed reactors and Germany
@@ -56,18 +56,18 @@ All added reactors are assumed to be 90 % available (configurable) and to bid 5 
 
 1. Click this button. It opens the repository in your Home Assistant Marketplace and offers to add it if needed:
 
-   [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvofi-seat-author&repository=ha-nuclear-whatif&category=integration)
+   [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvofi&repository=ha-nuclear-whatif&category=integration)
 
 2. Select **Download**, then restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and search for **Nuclear What-If Prices**.
 
 > On Home Assistant versions before 2026.11, which have the separate HACS add-on, add
-> `https://github.com/tvofi-seat-author/ha-nuclear-whatif` as a custom repository of type
+> `https://github.com/tvofi/ha-nuclear-whatif` as a custom repository of type
 > *Integration* in HACS.
 
 ### Manual
 
-Copy `custom_components/nuclear_whatif` from the [latest release](https://github.com/tvofi-seat-author/ha-nuclear-whatif/releases)
+Copy `custom_components/nuclear_whatif` from the [latest release](https://github.com/tvofi/ha-nuclear-whatif/releases)
 into the `custom_components` folder of your Home Assistant configuration, then restart.
 
 ## Configuration
@@ -171,7 +171,7 @@ behaviour.
 | `last_error` mentions `access refused` or HTTP 401/403 | The data provider no longer serves this data openly. The integration waits 6 hours before trying again and never tries to get around a refusal. |
 | `no day-ahead prices published` | Prices for the day aren't available yet, or the data portal is down. |
 | SciPy fails to install | You are probably on 32-bit hardware, which is not supported. |
-| Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi-seat-author/ha-nuclear-whatif/issues). |
+| Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi/ha-nuclear-whatif/issues). |
 
 ## Data sources and attribution
 

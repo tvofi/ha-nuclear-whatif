@@ -15,10 +15,13 @@ The cache only lives on the user's own machine. It is never redistributed.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import const as C
+
+_LOGGER = logging.getLogger(__name__)
 
 CET = ZoneInfo("Europe/Berlin")
 EMPTY: dict[str, Any] = {
@@ -133,8 +136,21 @@ def ingest_ec_power(
         store.setdefault(day, {"ts": [], "disp": [], "vre": [], "complete": True})
 
 
+def ec_price_licence_ok(bzn: str, payload: Any) -> bool:
+    """Fail closed: accept only zones we allow AND that the response labels CC BY 4.0."""
+    licence = str((payload or {}).get("license_info") or (payload or {}).get("license") or "")
+    return bzn in C.EC_PRICE_ALLOWED and licence.startswith("CC BY 4.0")
+
+
 def ingest_ec_price(cache: dict, bzn: str, payload: Any, days: list[str]) -> None:
     store = cache["ec_price"].setdefault(bzn, {})
+    if payload and not ec_price_licence_ok(bzn, payload):
+        _LOGGER.warning(
+            "Energy-Charts price data for %s is not licensed CC BY 4.0 (%r); discarded",
+            bzn,
+            str(payload.get("license_info") or payload.get("license") or "")[:80],
+        )
+        payload = None
     if payload and payload.get("price"):
         for day, d in _split_days(payload["unix_seconds"], {"p": payload["price"]}).items():
             d["complete"] = sum(v is not None for v in d["p"]) >= 23
@@ -163,7 +179,9 @@ def ingest_de_forecast(cache: dict, day: str, ptype: str, payload: Any) -> None:
 
 # ---------------------------------------------------------------------- housekeeping
 def prune(cache: dict, keep_from: dt.date) -> None:
-    """Drop cached days older than `keep_from`."""
+    """Drop cached days older than `keep_from`, and any data we no longer may use."""
+    for bzn in [b for b in cache["ec_price"] if b not in C.EC_PRICE_ALLOWED]:
+        del cache["ec_price"][bzn]
     k = keep_from.isoformat()
     for key in ("np_prices", "np_flows", "de_forecast"):
         for d in [d for d in cache[key] if d < k]:

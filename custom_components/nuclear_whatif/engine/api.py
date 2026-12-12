@@ -6,6 +6,10 @@ The client is deliberately slow and polite:
 * Energy-Charts documents a per-IP limit of roughly 2 requests per minute per endpoint.
   We therefore wait at least 31 s between Energy-Charts requests and honour
   ``Retry-After`` on HTTP 429.
+* Nord Pool publishes no limit for its data portal; we space requests at least 5 s apart.
+* HTTP 401/403 means the data is not openly available. It raises ``AccessDenied`` and is
+  never retried, and the client never sends credentials or disguises itself: it always
+  identifies itself with an honest User-Agent so a provider can recognise or block it.
 * Responses are cached by the caller (see ``cache.py``); finished days are never fetched again.
 """
 
@@ -25,12 +29,16 @@ _LOGGER = logging.getLogger(__name__)
 NORDPOOL_API = "https://dataportal-api.nordpoolgroup.com/api"
 ENERGY_CHARTS_API = "https://api.energy-charts.info"
 
-NORDPOOL_MIN_INTERVAL = 2.0  # seconds between Nord Pool data-portal requests
+NORDPOOL_MIN_INTERVAL = 5.0  # seconds between Nord Pool data-portal requests
 ENERGY_CHARTS_MIN_INTERVAL = 31.0  # seconds between Energy-Charts requests
 
 
 class ApiError(Exception):
     """Raised when a data source cannot be reached or returns garbage."""
+
+
+class AccessDenied(ApiError):
+    """HTTP 401/403: the provider does not serve this data openly. Do not retry."""
 
 
 class _Pacer:
@@ -67,7 +75,30 @@ class DataClient:
         self.requests_made = 0
 
     async def _get(self, pacer: _Pacer, url: str, params: dict[str, str]) -> Any | None:
+        text = await self.get_text(pacer, url, params)
+        if not text or text.lstrip()[:1] not in "{[":
+            # Energy-Charts answers e.g. "no content available" as plain text
+            return None
+        try:
+            return json.loads(text)
+        except ValueError as err:
+            raise ApiError(f"{url}: invalid JSON") from err
+
+    async def get_text(
+        self,
+        pacer: _Pacer,
+        url: str,
+        params: dict[str, str],
+        *,
+        acknowledgement_400: bool = False,
+    ) -> str | None:
+        """GET with pacing and retries. None for 204/404, AccessDenied for 401/403.
+
+        With `acknowledgement_400`, an HTTP 400 whose body is an ENTSO-E acknowledgement
+        document ("no matching data") is returned as text instead of raising.
+        """
         last = "no response"
+        secrets = [v for k, v in params.items() if "token" in k.lower() and v]
         for attempt in range(5):
             text: str | None = None
             async with pacer:
@@ -88,6 +119,12 @@ class DataClient:
                             continue
                         if status in (204, 404):
                             return None
+                        if status == 400 and acknowledgement_400:
+                            body = await resp.text()
+                            if "Acknowledgement" in body[:500]:
+                                return body
+                        if status in (401, 403):
+                            raise AccessDenied(f"{url}: HTTP {status}")
                         if 400 <= status < 500:
                             raise ApiError(f"{url}: HTTP {status}")
                         if status >= 500:
@@ -96,17 +133,13 @@ class DataClient:
                             text = await resp.text()
                 except (aiohttp.ClientError, TimeoutError) as err:
                     last = str(err) or type(err).__name__
+                    for secret in secrets:  # never let a token end up in a log or status
+                        last = last.replace(secret, "***")
             if text is None:
                 if attempt < 4:
                     await asyncio.sleep(5 * 2**attempt)
                 continue
-            if not text or text.lstrip()[:1] not in "{[":
-                # Energy-Charts answers e.g. "no content available" as plain text
-                return None
-            try:
-                return json.loads(text)
-            except ValueError as err:
-                raise ApiError(f"{url}: invalid JSON") from err
+            return text
         raise ApiError(f"{url}: {last}")
 
     # ------------------------------------------------------------------ Nord Pool

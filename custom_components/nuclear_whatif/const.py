@@ -18,6 +18,13 @@ CONF_HISTORY_DAYS: Final = "history_days"
 CONF_BORDER_MODE: Final = "border_mode"
 CONF_AVAILABILITY: Final = "availability"
 CONF_ACCEPT: Final = "accept_terms"
+CONF_SOURCE: Final = "data_source"
+CONF_ENTSOE_TOKEN: Final = "entsoe_token"
+
+SOURCE_NORDPOOL: Final = "nordpool"
+SOURCE_ENTSOE: Final = "entsoe"
+SOURCES: Final = [SOURCE_NORDPOOL, SOURCE_ENTSOE]
+DEFAULT_SOURCE: Final = SOURCE_NORDPOOL
 
 DEFAULT_ZONES: Final = ["SE3", "SE4"]
 DEFAULT_SCENARIOS: Final = ["s1", "s2", "s3"]
@@ -46,7 +53,9 @@ UPDATE_INTERVAL_S: Final = 900
 TOMORROW_AFTER_HOUR_CET: Final = 13
 
 ATTRIBUTION: Final = (
-    "Hypothetical model output. Inputs: day-ahead data from the Nord Pool data portal and "
-    "Energy-Charts (Fraunhofer ISE; some series CC BY 4.0 from Bundesnetzagentur | SMARD.de). "
-    "For private, non-commercial use only. Not affiliated with or endorsed by these providers."
+    "Hypothetical model output, not real prices. Sources: Nord Pool data portal or "
+    "ENTSO-E Transparency Platform (as configured); "
+    "Energy-Charts.info (Fraunhofer ISE), CC BY 4.0, modified; CZ price: "
+    "Bundesnetzagentur | SMARD.de, CC BY 4.0. Provider terms apply: private use, "
+    "do not republish. Not affiliated with or endorsed by these providers."
 )

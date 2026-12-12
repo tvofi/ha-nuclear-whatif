@@ -1,4 +1,5 @@
 pytest-homeassistant==2026.12.2
 scipy>=1.13
+defusedxml>=0.7.1
 ruff==0.17.7
 pytest-cov

@@ -98,9 +98,23 @@ def _asof(src_ts: np.ndarray, src_v: np.ndarray, ts: np.ndarray, tol: int = 3600
     return out
 
 
-def _days_before(day: str, n: int) -> list[str]:
-    d0 = dt.date.fromisoformat(day)
-    return [(d0 - dt.timedelta(days=k)).isoformat() for k in range(n, 0, -1)]
+def calibration_days(day: dt.date, earliest: dt.date | None = None) -> list[dt.date]:
+    """The HISTORY_DAYS days used to fit the supply curves for `day`.
+
+    Normally the days just before `day`. When those reach back before `earliest` (the
+    oldest day the data source serves), the window starts at `earliest` instead and may
+    include days after `day`; `day` itself is never part of its own window.
+    """
+    start = day - dt.timedelta(days=C.HISTORY_DAYS)
+    if earliest is not None and start < earliest:
+        start = earliest
+    out: list[dt.date] = []
+    d = start
+    while len(out) < C.HISTORY_DAYS:
+        if d != day:
+            out.append(d)
+        d += dt.timedelta(days=1)
+    return out
 
 
 def _to_hourly(ts: np.ndarray, *arrays: np.ndarray):
@@ -117,34 +131,53 @@ def _to_hourly(ts: np.ndarray, *arrays: np.ndarray):
 
 # ------------------------------------------------------------------------ inputs
 def _zone_price_series(cache: dict, zone: str, days: list[str]) -> tuple[np.ndarray, np.ndarray]:
+    """Price history of `zone`: day-ahead source first, then Energy-Charts, then a proxy."""
     ts, vals = [], []
     for d in days:
-        if zone in C.EC_DAY_PRICE:
+        e = cache["np_prices"].get(d)
+        if e and zone in e["a"]:
+            ts += e["ts"]
+            vals += e["a"][zone]
+    t, v = np.array(ts, np.int64), _arr(vals)
+    if np.isfinite(v).any():
+        return t, v
+    if zone in C.EC_DAY_PRICE:
+        ts, vals = [], []
+        for d in days:
             e = cache["ec_price"].get(C.EC_DAY_PRICE[zone], {}).get(d)
             if e and e["ts"]:
                 ts += e["ts"]
                 vals += e["p"]
-            continue
-        e = cache["np_prices"].get(d)
-        if e:
-            ts += e["ts"]
-            vals += e["a"].get(zone, [None] * len(e["ts"]))
-    return np.array(ts, np.int64), _arr(vals)
+        t, v = np.array(ts, np.int64), _arr(vals)
+        if np.isfinite(v).any():
+            return t, v
+    if zone in C.PRICE_PROXY:
+        return _zone_price_series(cache, C.PRICE_PROXY[zone], days)
+    return t, v
 
 
-def build_inputs(cache: dict, day: str, resolution: int = 900, de_full: bool = False) -> DayInputs:
+def build_inputs(
+    cache: dict,
+    day: str,
+    resolution: int = 900,
+    de_full: bool = False,
+    earliest: str | None = None,
+) -> DayInputs:
     npp = cache["np_prices"].get(day)
     if not npp:
         raise ModelError(f"no day-ahead prices for {day}")
     ts = np.array(npp["ts"], np.int64)
     price = np.full((ts.size, Z), np.nan)
     for z in C.ALL_ZONES:
-        if z in C.EC_DAY_PRICE:
+        price[:, ZI[z]] = _arr(npp["a"].get(z, [None] * ts.size))
+        if z in C.EC_DAY_PRICE and not np.isfinite(price[:, ZI[z]]).any():
             st, sv = _zone_price_series(cache, z, [day])
             price[:, ZI[z]] = _asof(st, sv, ts)
-        else:
-            price[:, ZI[z]] = _arr(npp["a"].get(z, [None] * ts.size))
     notes: list[str] = []
+    for z, proxy in C.PRICE_PROXY.items():
+        if not np.isfinite(price[:, ZI[z]]).any():
+            price[:, ZI[z]] = price[:, ZI[proxy]]
+            notes.append(f"no price source for {z}; {proxy} price used")
     for z in C.OUTER_ZONES:
         if not np.isfinite(price[:, ZI[z]]).any():
             price[:, ZI[z]] = price[:, ZI["GER"]]
@@ -154,7 +187,7 @@ def build_inputs(cache: dict, day: str, resolution: int = 900, de_full: bool = F
         raise ModelError(f"incomplete prices for {day}")
 
     fl = cache["np_flows"].get(day)
-    if not fl:
+    if not fl or not fl.get("ts"):
         raise ModelError(f"no day-ahead flows for {day}")
     fts = np.array(fl["ts"], np.int64)
     flows = np.zeros((ts.size, len(C.BORDER_LIST)))
@@ -171,7 +204,12 @@ def build_inputs(cache: dict, day: str, resolution: int = 900, de_full: bool = F
         netpos[:, ZI[a]] += flows[:, j]
         netpos[:, ZI[b]] -= flows[:, j]
 
-    hist = _days_before(day, C.HISTORY_DAYS)
+    hist = [
+        d.isoformat()
+        for d in calibration_days(
+            dt.date.fromisoformat(day), dt.date.fromisoformat(earliest) if earliest else None
+        )
+    ]
     fitted: dict[str, curves.Curve] = {}
     vre_now: dict[str, float] = {}
     for c, cfg in C.COUNTRIES.items():

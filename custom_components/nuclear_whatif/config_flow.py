@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -14,7 +15,11 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
@@ -22,20 +27,29 @@ from .const import (
     CONF_ACCEPT,
     CONF_AVAILABILITY,
     CONF_BORDER_MODE,
+    CONF_ENTSOE_TOKEN,
     CONF_HISTORY_DAYS,
     CONF_SCENARIOS,
+    CONF_SOURCE,
     CONF_ZONES,
     DEFAULT_AVAILABILITY,
     DEFAULT_BORDER_MODE,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_SCENARIOS,
+    DEFAULT_SOURCE,
     DEFAULT_ZONES,
     DOMAIN,
     MAX_HISTORY_DAYS,
     NAME,
     SCENARIO_OPTIONS,
+    SOURCE_ENTSOE,
+    SOURCES,
+    USER_AGENT,
     ZONE_OPTIONS,
 )
+from .engine.api import AccessDenied, ApiError, DataClient
+from .engine.cache import CET
+from .engine.entsoe import EntsoeSource
 
 
 def _settings_schema(values: dict[str, Any]) -> dict[Any, Any]:
@@ -81,6 +95,13 @@ def _settings_schema(values: dict[str, Any]) -> dict[Any, Any]:
                 min=50, max=100, step=1, mode=NumberSelectorMode.SLIDER, unit_of_measurement="%"
             )
         ),
+        vol.Required(CONF_SOURCE, default=values.get(CONF_SOURCE, DEFAULT_SOURCE)): SelectSelector(
+            SelectSelectorConfig(options=SOURCES, translation_key="data_source")
+        ),
+        vol.Optional(
+            CONF_ENTSOE_TOKEN,
+            description={"suggested_value": values.get(CONF_ENTSOE_TOKEN, "")},
+        ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
     }
 
 
@@ -93,8 +114,29 @@ def _validate(user_input: dict[str, Any]) -> dict[str, str]:
     return errors
 
 
+async def _validate_source(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[str, str]:
+    """With ENTSO-E selected, a token is required and is checked with one request."""
+    if user_input.get(CONF_SOURCE) != SOURCE_ENTSOE:
+        return {}
+    token = (user_input.get(CONF_ENTSOE_TOKEN) or "").strip()
+    if not token:
+        return {CONF_ENTSOE_TOKEN: "token_required"}
+    source = EntsoeSource(DataClient(async_get_clientsession(hass), USER_AGENT), token)
+    try:
+        await source.check_token(dt_util.utcnow().astimezone(CET).date())
+    except AccessDenied:
+        return {CONF_ENTSOE_TOKEN: "invalid_token"}
+    except ApiError:
+        return {"base": "cannot_connect"}
+    return {}
+
+
 def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in user_input.items() if k != CONF_ACCEPT}
+    if out.get(CONF_SOURCE) != SOURCE_ENTSOE:
+        out.pop(CONF_ENTSOE_TOKEN, None)
+    elif CONF_ENTSOE_TOKEN in out:
+        out[CONF_ENTSOE_TOKEN] = out[CONF_ENTSOE_TOKEN].strip()
     out[CONF_HISTORY_DAYS] = int(out[CONF_HISTORY_DAYS])
     out[CONF_AVAILABILITY] = int(out[CONF_AVAILABILITY])
     return out
@@ -111,6 +153,8 @@ class WhatIfConfigFlow(ConfigFlow, domain=DOMAIN):
             errors = _validate(user_input)
             if not user_input.get(CONF_ACCEPT):
                 errors[CONF_ACCEPT] = "must_accept"
+            if not errors:
+                errors = await _validate_source(self.hass, user_input)
             if not errors:
                 return self.async_create_entry(title=NAME, data={}, options=_clean(user_input))
         schema = _settings_schema(user_input or {})
@@ -130,6 +174,8 @@ class WhatIfOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _validate(user_input)
+            if not errors:
+                errors = await _validate_source(self.hass, user_input)
             if not errors:
                 return self.async_create_entry(data=_clean(user_input))
         values = {**self.config_entry.options, **(user_input or {})}

@@ -13,7 +13,10 @@ Each delivery day starts from the actual result of the day-ahead auction:
 
 Modelled zones: SE1–SE4, NO1–NO5, FI, DK1, DK2, EE, LV, LT, DE-LU, PL and NL, plus the
 coupled neighbours FR, BE, AT, CZ and SK. Flows to markets outside the coupling (Great Britain,
-Switzerland) are held at today's values.
+Switzerland) are held at today's values. In Nord Pool mode Slovakia has no openly licensed price source, so it
+uses the Czech price as a proxy; the two are closely coupled. In ENTSO-E mode, prices for all
+zones including CZ and SK come from ENTSO-E, and day-ahead flows are the scheduled commercial
+exchanges per border (exports minus imports).
 
 ## 2. Supply curves estimated from recent behaviour
 
@@ -23,6 +26,12 @@ Real bids are not public. For each country the model therefore looks at the last
 * the output of the **price-responsive** fleet: reservoir hydro, pumped storage, batteries,
   gas, coal, lignite, oil, oil shale and peat, plus French nuclear, which follows load;
 * the zone price at the same time.
+
+For history days, the Nord Pool data portal only serves about the last two months without login
+(ENTSO-E has no such limit). When the
+28 days before a history day reach further back than that, the window starts at the oldest
+available day instead and includes days after the history day (never the day itself). This
+matters only for days more than about a month back.
 
 Because demand barely reacts to price in the short run, swings in load and wind trace out the
 supply curve. Observations are grouped into 24 price bins and a non-decreasing curve is fitted

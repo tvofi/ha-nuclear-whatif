@@ -4,28 +4,35 @@
       "single_instance_allowed": "Already configured. Use the integration's options to change the settings."
     },
     "error": {
-      "must_accept": "You must accept the terms to continue.",
+      "must_accept": "Please confirm that you have understood this to continue.",
       "no_zones": "Select at least one bidding zone.",
-      "no_scenarios": "Select at least one scenario."
+      "no_scenarios": "Select at least one scenario.",
+      "token_required": "Enter your ENTSO-E security token, or choose Nord Pool.",
+      "invalid_token": "ENTSO-E rejected this token.",
+      "cannot_connect": "Could not reach the data source. Try again later."
     },
     "step": {
       "user": {
         "title": "Nuclear What-If Prices",
-        "description": "Calculates **hypothetical** day-ahead prices for what they *might* have been with more nuclear capacity in Sweden and Germany. The results are model estimates. They are **not** real, forecast or official prices, and can be wrong.\n\nYour Home Assistant fetches the input data directly from the Nord Pool data portal and Energy-Charts (Fraunhofer ISE). Those providers' terms allow private, internal use only. This independent project is not affiliated with or endorsed by them, and it is provided without any warranty. See the [disclaimer](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "description": "Calculates **hypothetical** day-ahead prices: what they *might* have been with more nuclear capacity in Sweden and Germany. These are model estimates, **not** real, forecast or official prices, and they can be wrong. Do not rely on them for decisions or automations.\n\nYour Home Assistant fetches the input data itself, directly from the Nord Pool data portal (or the ENTSO-E Transparency Platform, if you choose it below) and Energy-Charts (Fraunhofer ISE). This project has no agreement with any provider. Nord Pool's terms say it does not permit automatic extraction of data and forbid redistribution without written consent. The integration makes only a few slow requests per day, but a provider may block access at any time. You decide whether your use is allowed; do not publish the data or the results. This independent project is not affiliated with or endorsed by these providers and comes without any warranty. See the [disclaimer](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
         "data": {
           "zones": "Bidding zones",
           "scenarios": "Scenarios",
           "history_days": "History to calculate (days)",
           "border_mode": "Cross-border capacity assumption",
           "availability": "Reactor availability",
-          "accept_terms": "I understand that the values are hypothetical, that I will use them for private, non-commercial purposes only, and that I accept the disclaimer and the data providers' terms."
+          "accept_terms": "I understand that the values are hypothetical estimates without warranty, and that I am responsible for complying with the data providers' terms when my Home Assistant fetches their data.",
+          "data_source": "Day-ahead data source",
+          "entsoe_token": "ENTSO-E security token"
         },
         "data_description": {
           "zones": "A price sensor is created for each zone and series.",
           "scenarios": "Counterfactual scenarios to calculate. The actual price is always included for comparison.",
-          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to respect the data providers' rate limits; 30 days take roughly 1–2 hours the first time.",
+          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to keep the load on the data providers low; 30 days take roughly an hour the first time. Days the data portal no longer serves openly (older than about two months) are skipped.",
           "border_mode": "'Today's congestion' keeps today's congested borders at today's flow (default). 'Typical NTC' lets power spread more freely. Together they give a range.",
-          "availability": "Share of the added reactor capacity assumed to be running."
+          "availability": "Share of the added reactor capacity assumed to be running.",
+          "data_source": "'Nord Pool' needs no account. Prices are read through Home Assistant's built-in Nord Pool integration if you have set it up, otherwise from the Nord Pool data portal. 'ENTSO-E' uses the Transparency Platform's official machine interface with your own free token, and has no two-month history limit.",
+          "entsoe_token": "Only for ENTSO-E. Register at transparency.entsoe.eu and request API access; the token is stored only in your Home Assistant."
         }
       }
     }
@@ -33,7 +40,10 @@
   "options": {
     "error": {
       "no_zones": "Select at least one bidding zone.",
-      "no_scenarios": "Select at least one scenario."
+      "no_scenarios": "Select at least one scenario.",
+      "token_required": "Enter your ENTSO-E security token, or choose Nord Pool.",
+      "invalid_token": "ENTSO-E rejected this token.",
+      "cannot_connect": "Could not reach the data source. Try again later."
     },
     "step": {
       "init": {
@@ -44,14 +54,18 @@
           "scenarios": "Scenarios",
           "history_days": "History to calculate (days)",
           "border_mode": "Cross-border capacity assumption",
-          "availability": "Reactor availability"
+          "availability": "Reactor availability",
+          "data_source": "Day-ahead data source",
+          "entsoe_token": "ENTSO-E security token"
         },
         "data_description": {
           "zones": "A price sensor is created for each zone and series.",
           "scenarios": "Counterfactual scenarios to calculate. The actual price is always included for comparison.",
-          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to respect the data providers' rate limits; 30 days take roughly 1–2 hours the first time.",
+          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to keep the load on the data providers low; 30 days take roughly an hour the first time. Days the data portal no longer serves openly (older than about two months) are skipped.",
           "border_mode": "'Today's congestion' keeps today's congested borders at today's flow (default). 'Typical NTC' lets power spread more freely. Together they give a range.",
-          "availability": "Share of the added reactor capacity assumed to be running."
+          "availability": "Share of the added reactor capacity assumed to be running.",
+          "data_source": "'Nord Pool' needs no account. Prices are read through Home Assistant's built-in Nord Pool integration if you have set it up, otherwise from the Nord Pool data portal. 'ENTSO-E' uses the Transparency Platform's official machine interface with your own free token, and has no two-month history limit.",
+          "entsoe_token": "Only for ENTSO-E. Register at transparency.entsoe.eu and request API access; the token is stored only in your Home Assistant."
         }
       }
     }
@@ -92,6 +106,12 @@
       "options": {
         "today": "Today's congestion (default)",
         "ntc": "Typical NTC (looser grid)"
+      }
+    },
+    "data_source": {
+      "options": {
+        "nordpool": "Nord Pool (no account needed)",
+        "entsoe": "ENTSO-E Transparency Platform (own token)"
       }
     }
   },

@@ -63,7 +63,10 @@ def main() -> None:
         asyncio.run(fetch(cache, day, de_full))
     finally:
         path.write_text(json.dumps(cache, separators=(",", ":")))
-    inp = model.build_inputs(cache, day.isoformat(), a.resolution, de_full=de_full)
+    earliest = service.earliest_day(dt.datetime.now(K.CET).date()).isoformat()
+    inp = model.build_inputs(
+        cache, day.isoformat(), a.resolution, de_full=de_full, earliest=earliest
+    )
     res = model.run(inp, model.Options(scenarios=scen, border_mode=a.borders))
     if a.json:
         pathlib.Path(a.json).write_text(json.dumps(res))

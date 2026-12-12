@@ -64,18 +64,24 @@ async def test_full_cycle(
     assert "mean_type" in meta
     assert "unit_class" in meta
     # only hours that have started are imported (09:07 UTC -> hours 23:00..09:00 UTC)
-    today_calls = [c for c in add_stats.call_args_list
-                   if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1"]
+    today_calls = [
+        c for c in add_stats.call_args_list if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1"
+    ]
     assert all(s["start"].timestamp() <= 1797066420 for c in today_calls for s in c.args[2])
 
     # later in the day, the next cycle adds the new hours
     freezer.move_to("2026-12-12T20:30:00+00:00")
-    with patch("homeassistant.components.recorder.statistics.async_add_external_statistics"
-               ) as add_later:
+    with patch(
+        "homeassistant.components.recorder.statistics.async_add_external_statistics"
+    ) as add_later:
         coord.history_days = 1
         assert await coord._step() is False
-    starts = [s["start"].hour for c in add_later.call_args_list
-              if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1" for s in c.args[2]]
+    starts = [
+        s["start"].hour
+        for c in add_later.call_args_list
+        if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1"
+        for s in c.args[2]
+    ]
     assert 20 in starts
 
     coord.async_update_listeners()

@@ -15,10 +15,12 @@ Baltic bidding zone plus Germany, Poland and the Netherlands. It also keeps up t
 history.
 
 > [!IMPORTANT]
-> The scenario prices are **hypothetical model estimates**, not real or forecast prices.
-> They are for private, non-commercial use only. Do not use them for trading, billing or any
-> financial decision. This is an independent project, not affiliated with Nord Pool,
-> Fraunhofer ISE, Home Assistant or anyone else. Read the [disclaimer](DISCLAIMER.md).
+> The scenario prices are **hypothetical model estimates**, not real or forecast prices, and
+> they can be wrong. They are meant for information and education. Do not rely on them for
+> trading, billing, automations or any decision with financial consequences. The data
+> providers' terms limit their data, and prices derived from it, to private, non-commercial
+> use. This is an independent project, not affiliated with, endorsed by or licensed by
+> Nord Pool, Fraunhofer ISE, Home Assistant or anyone else. Read the [disclaimer](DISCLAIMER.md).
 
 ## Scenarios
 
@@ -76,14 +78,41 @@ Setup is done in the UI. You will be asked for:
 |---|---|---|
 | Bidding zones | SE3, SE4 | Zones to create sensors for. All zones are always modelled together. |
 | Scenarios | S1, S2, S3 | Scenarios to calculate. |
-| History to calculate | 30 days | 0–60 past days to backfill into statistics. |
+| History to calculate | 30 days | 0–60 past days to backfill into statistics. Days older than the data portal serves without login (about two months) are skipped. |
 | Cross-border capacity assumption | Today's congestion | *Today's congestion* keeps today's congested borders at today's flow. *Typical NTC* lets power spread more freely. The two give a range. |
 | Reactor availability | 90 % | Share of the added reactor capacity assumed to be running. |
+| Day-ahead data source | Nord Pool | *Nord Pool* needs no account. *ENTSO-E* uses the Transparency Platform's official machine interface with your own free token, and has no two-month history limit. See [ENTSO-E mode](#entso-e-mode-optional). |
+| ENTSO-E security token | – | Only for ENTSO-E mode. Checked once when you save. |
 
-You must also confirm that you understand the values are hypothetical and are for private,
-non-commercial use. You can change everything later under **Configure**. Changing scenarios,
+You are also asked to confirm that you understand the values are hypothetical and that the
+data providers' terms apply to your use of their data. You can change everything later under **Configure**. Changing scenarios,
 the border assumption or availability recalculates the history locally, without fetching the
 data again.
+
+### Fewer requests with the built-in Nord Pool integration
+
+If you also use Home Assistant's built-in **Nord Pool** integration, this integration reads
+day-ahead prices through it instead of asking the data portal itself. You don't need to set
+anything up. When the built-in integration already holds the day (today and tomorrow for the
+areas it is set up with, in EUR), no extra request is made at all. Day-ahead flows are not
+available through it and are still fetched, from 13 areas that together cover every border.
+
+### ENTSO-E mode (optional)
+
+Instead of Nord Pool, prices and day-ahead flows can come from the
+[ENTSO-E Transparency Platform](https://transparency.entsoe.eu/), which offers an official
+machine-to-machine interface for registered users:
+
+1. Register at [transparency.entsoe.eu](https://transparency.entsoe.eu/) and confirm your
+   email address.
+2. Email transparency@entsoe.eu with the subject "Restful API access" and your account's
+   email address in the body.
+3. Once access is granted, open *My Account Settings* and generate a *Web API Security Token*.
+4. In this integration's settings, choose *ENTSO-E* as the data source and paste the token.
+
+The token is stored only in your Home Assistant and is removed from diagnostics. ENTSO-E has no
+two-month limit, so all 60 history days use their normal calibration window. ENTSO-E's terms
+apply (see the [disclaimer](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility)).
 
 ### First run: please be patient
 
@@ -92,7 +121,7 @@ those limits on purpose:
 
 * **Today's prices** are ready about **10 minutes** after setup. This includes four weeks of
   calibration data.
-* **History** then fills in at about 1–2 minutes per day, so 30 days take roughly an hour.
+* **History** then fills in at about 2 minutes per day, so 30 days take roughly an hour.
 
 Both steps happen in the background. Follow the progress in the *Model status* sensor.
 
@@ -139,23 +168,46 @@ behaviour.
 |---|---|
 | Sensors are *unavailable* right after setup | Normal for the first ~10 minutes. Check *Model status*. |
 | *Model status* = `error`, `last_error` mentions 429 or timeout | A data provider is busy or rate-limiting. The integration retries automatically every 15 minutes. |
+| `last_error` mentions `access refused` or HTTP 401/403 | The data provider no longer serves this data openly. The integration waits 6 hours before trying again and never tries to get around a refusal. |
 | `no day-ahead prices published` | Prices for the day aren't available yet, or the data portal is down. |
 | SciPy fails to install | You are probably on 32-bit hardware, which is not supported. |
 | Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi-seat-author/ha-nuclear-whatif/issues). |
 
 ## Data sources and attribution
 
-* Day-ahead prices and flows: **Nord Pool data portal**.
-* Generation, installed capacity, forecasts, and prices for CZ/SK: **[Energy-Charts](https://energy-charts.info), Fraunhofer ISE**. Some series are licensed CC BY 4.0, from *Bundesnetzagentur | SMARD.de*.
+* Day-ahead prices and flows: **Nord Pool data portal** (prices through Home Assistant's
+  built-in Nord Pool integration when it is set up), or in ENTSO-E mode the
+  **ENTSO-E Transparency Platform**.
+* Generation by type (15 countries), installed capacity and day-ahead forecasts (Germany):
+  **[Energy-Charts](https://energy-charts.info), Fraunhofer ISE**, licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Original data partly from the
+  ENTSO-E Transparency Platform.
+* Day-ahead price for the Czech bidding zone: **Bundesnetzagentur | SMARD.de**, licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), obtained through the Energy-Charts API.
+  Slovakia uses the Czech price as a proxy.
 
-Your Home Assistant fetches the data directly. This repository contains no market data. You
-are responsible for using the data in line with the providers' terms. See
+The Energy-Charts and SMARD data is used in modified form, only as input to the model. The
+integration shows no Energy-Charts values, only its own estimates. It does not request the
+price series that Energy-Charts licenses for "private and internal use only".
+
+Your Home Assistant fetches the data directly; this repository contains no market data. The
+project has **no agreement with Nord Pool, ENTSO-E or Fraunhofer ISE**. Nord Pool's website terms say
+that it does not permit automatic extraction of data, and that its content may not be
+redistributed without written consent. The integration reads the same data-portal interface
+as Home Assistant's built-in Nord Pool integration, with a handful of slow requests per day.
+That is not a licence, and Nord Pool may block it at any time. You decide whether your use is
+allowed, and you must not republish the data or the results. See
 [DISCLAIMER.md](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility).
+
+### Dependencies (installed separately, not bundled)
+
+SciPy (BSD-3-Clause), NumPy (BSD-3-Clause), HiGHS via SciPy (MIT), defusedxml (PSF-2.0),
+Home Assistant (Apache-2.0).
 
 ## Privacy
 
 There is no telemetry and no data is sent to the maintainers. Your Home Assistant only talks to
-the two data providers. See [PRIVACY.md](PRIVACY.md).
+the data providers (Nord Pool or ENTSO-E, and Energy-Charts). See [PRIVACY.md](PRIVACY.md).
 
 ## Contributing
 
@@ -164,5 +216,6 @@ security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[Apache License 2.0](LICENSE), see also [NOTICE](NOTICE). The software is provided **"as is", without
-warranty of any kind**. See [DISCLAIMER.md](DISCLAIMER.md).
+[Apache License 2.0](LICENSE), see also [NOTICE](NOTICE). The license covers the code only, not
+the data your installation fetches from the providers. The software is provided **"as is",
+without warranty of any kind**. See [DISCLAIMER.md](DISCLAIMER.md).

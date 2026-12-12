@@ -1,9 +1,13 @@
-# Disclaimer
+# Disclaimer and important information
 
 **Please read this before you install or use _Nuclear What-If Prices_ (the "Software").**
-By installing or using the Software you confirm that you have read and accepted this
-disclaimer, the [license](LICENSE) and the terms of the data providers listed below.
-The integration asks you to confirm this when you set it up.
+
+This document is information for users. It explains what the Software does, what it is not
+meant for, and where its data comes from. It **does not change the [license](LICENSE)** and adds
+no conditions to it: the code is licensed under the Apache License 2.0, which places no
+restrictions on how you use the code. Limits on how the *data* may be used come from the data
+providers, not from this project (see section 3). When you set up the integration, it asks you
+to confirm that you have understood this.
 
 ## 1. The values are hypothetical
 
@@ -15,88 +19,133 @@ capacity had been available in Sweden and Germany. These are **counterfactual mo
   [docs/methodology.md](docs/methodology.md)). They may be inaccurate, incomplete or wrong, and
   can differ substantially from what would actually have happened.
 * The "Actual" series is the model input as received from the data source. It may be delayed,
-  revised or wrong. For authoritative prices, always use the official publication of the market
-  operator.
+  revised or wrong. Do not use this Software as your source of actual prices: use the market
+  operator's own publication or a licensed service.
 
-## 2. Not advice. Not for commercial, financial or critical use
+## 2. Purpose: information and education. Not advice
 
-The Software and its output are for **private, personal and non-commercial information and
-education only**. They are **not** financial, investment, trading, energy-procurement, legal,
-regulatory or policy advice. Do **not** use them:
+The Software is made for **personal information and education**. Its output is **not**
+financial, investment, trading, energy-procurement, legal, regulatory or policy advice. It was
+not designed, tested or validated for any use where a wrong or missing value matters. In
+particular, it is not suitable for:
 
-* for trading, bidding, hedging, pricing, billing, invoicing, settlement or contracts;
-* for commercial purposes of any kind, including resale, publication or redistribution of
-  the output;
-* for regulatory reporting, public-policy claims presented as fact, or any decision with
-  financial, legal or safety consequences;
-* to control equipment where a wrong or missing value could cause damage, cost or harm.
+* trading, bidding, hedging, pricing, billing, invoicing, settlement or contracts;
+* regulatory reporting, or public-policy claims presented as fact;
+* any decision with financial, legal or safety consequences;
+* controlling equipment (heating, charging, appliances) where a wrong or missing value could
+  cause damage, cost or harm.
 
-If you use the values in automations anyway, you do so entirely at your own risk.
+Nobody should rely on the values. If you use them in automations or decisions anyway, you do so
+entirely at your own risk.
 
 ## 3. Data sources and their terms (your responsibility)
 
 The repository and the Software **contain no market data**. Each installation fetches data
-**directly from the providers' public interfaces on behalf of its user**. You are solely
-responsible for making sure that your use complies with each provider's terms, which can change
-at any time:
+**directly from the providers' interfaces, on behalf of its user**. If Home Assistant's built-in
+Nord Pool integration is set up, day-ahead prices are read through it instead of a separate
+request, so the same terms apply. **This project has no
+agreement with, licence from or permission of any data provider.** The providers' terms apply
+to you when your installation fetches and uses their data. You are responsible for deciding
+whether your use is allowed and for complying with those terms. They can change at any time.
 
 | Provider | What is fetched | Terms, as we understand them (check the source) |
 |---|---|---|
-| **Nord Pool data portal** (Nord Pool AS) | Day-ahead prices and day-ahead flows | The [website terms of use](https://www.nordpoolgroup.com/en/About-us/terms-and-conditions-for-useofwebsite/) allow use for internal analysis and research. They prohibit republishing or redistributing content without Nord Pool's express prior written consent, and "automatic extraction of data, or other usage that reduces the performance of the website". Commercial and redistribution use needs a [paid licence](https://www.nordpoolgroup.com/en/services/power-market-data-services/). |
-| **Energy-Charts** (Fraunhofer ISE) | Generation by type, prices for some zones, installed capacity, forecasts | Each [API](https://api.energy-charts.info/) response names its licence. Several bidding zones are licensed for **"private and internal use only"**, and external or commercial use is prohibited. Other series are **CC BY 4.0** with attribution to *energy-charts.info* and/or *Bundesnetzagentur \| SMARD.de*. The API is rate-limited per IP address. |
+| **Nord Pool data portal** (Nord Pool AS) | Day-ahead prices and day-ahead flows, for recent days only | The data is read from the same unauthenticated data-portal interface that Home Assistant's built-in Nord Pool integration uses. Nord Pool does not document it as a public API and may change, restrict or block it at any time. Nord Pool's [website terms of use](https://www.nordpoolgroup.com/en/About-us/terms-and-conditions-for-useofwebsite/) (Norwegian law) permit use of its content "in connection with trading on the Nord Pool market, and for analysis or research of your firm or company". They prohibit republishing or redistributing it without Nord Pool's express prior written consent, and state that "Nord Pool does not permit automatic extraction of data or other usage that reduces the performance of the website". Whether and how those terms apply to your installation is for you to assess. Licensed access, including redistribution rights, is sold through Nord Pool's [data services](https://www.nordpoolgroup.com/en/services/power-market-data-services/). |
+| **ENTSO-E Transparency Platform** (optional, instead of Nord Pool; ENTSO-E AISBL) | Day-ahead prices and day-ahead scheduled commercial exchanges, with **your own security token** | ENTSO-E provides a machine-to-machine interface for automated access by registered users. Its [terms of use](https://transparencyplatform.zendesk.com/hc/en-us/articles/40921911218961-Legal-Terms-and-Conditions) (Belgian law) require you to mention the ENTSO-E Transparency Platform as the source, prohibit using the ENTSO-E name in a way that suggests sponsorship or endorsement, and require respect for the rights of the "primary owners" of the data. Day-ahead prices and scheduled exchanges are **not** on ENTSO-E's list of data available for free re-use under CC BY 4.0, so publishing them, or results derived from them, may need the primary owner's consent. Your token is personal: do not share it. |
+| **Energy-Charts API** (Fraunhofer ISE, [api.energy-charts.info](https://api.energy-charts.info/)) | Generation by type for 15 countries, installed capacity and day-ahead forecasts for Germany, and the day-ahead price for the Czech bidding zone | The API documentation states: "Unless stated otherwise, the data provided by the Energy-Charts API is licensed under the CC BY 4.0 license. Proper attribution to Energy-Charts.info as the source is required." The Czech price is labelled CC BY 4.0 from *Bundesnetzagentur \| SMARD.de*. Day-ahead prices for many other bidding zones (for example SE1–SE3, NO1, FI, EE, LV, LT and SK) are licensed by Energy-Charts for **"private and internal use only"**. **The Software does not request those zones**, and it discards any price response that is not labelled CC BY 4.0. Energy-Charts compiles its data from the ENTSO-E Transparency Platform, the German transmission system operators, EEX and other sources, and rights of those original providers may also apply. The API is rate-limited per IP address and endpoint. Higher limits and commercial access need an agreement with Fraunhofer ISE. |
 
-To respect these terms, the Software:
+In practice this means: **use the fetched data, and the prices calculated from it, privately
+and non-commercially, and do not republish them**, unless you have obtained the rights you need
+from the providers. This limit comes from the providers' terms for their data. It is not a
+condition of the Software's license.
 
-* only runs on the user's own Home Assistant, for that user;
+To keep its footprint small, the Software:
+
+* only runs on the user's own Home Assistant, for that user. It identifies itself honestly in
+  its User-Agent, so a provider can recognise, contact or block it;
 * does not upload, share, mirror or redistribute provider data or model output anywhere;
-* throttles requests well below the published limits, caches finished days permanently, and
-  only fetches what is missing;
-* shows source attribution on every price sensor.
+* requests each day's data once and spaces requests several seconds apart. It backs off when
+  told to and never retries an authentication or authorisation refusal (HTTP 401/403);
+* only requests recent days that the provider serves without login. It deletes cached raw
+  provider data once it is no longer needed, so it does not build an archive;
+* uses Energy-Charts data only as model input; no Energy-Charts value is shown as such;
+* shows source attribution on every sensor.
 
-**Sharing output publicly** (for example screenshots, dashboards or exports on the internet)
-may count as redistributing data or derived data under the providers' terms. Check those terms
-first. Where a CC BY 4.0 source is involved, give the required attribution.
+These measures reduce load. They do not amount to a licence, and the maintainers do not claim
+that they make your use compliant with any provider's terms.
+
+**Attribution for Energy-Charts data (CC BY 4.0).**
+
+* Generation, installed-capacity and forecast data: © Fraunhofer ISE,
+  [energy-charts.info](https://energy-charts.info), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* Czech day-ahead prices: Bundesnetzagentur | SMARD.de, licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), obtained via energy-charts.info.
+* Original data partly comes from the ENTSO-E Transparency Platform.
+* In ENTSO-E mode, day-ahead prices and scheduled exchanges: source ENTSO-E Transparency
+  Platform.
+
+The Software modifies this data: it is aggregated, resampled and used to fit a model. The
+displayed values are model output, not provider data. The licensors provide the data without
+warranties.
+
+**Do not share provider data.** Publishing the "Actual" series, or anything from which the
+providers' prices can be read or reconstructed (screenshots, public dashboards, exports), is
+redistribution under the providers' terms and needs their written consent. The hypothetical
+scenario values are derived from provider data, and providers may regard publishing them as
+redistribution of derived data too. Where a CC BY 4.0 source is involved, give the required
+attribution.
 
 If a provider tells us that it objects to this use, we will change or withdraw the affected
-functionality. Rights holders can reach the maintainers through the contact options in
-[SECURITY.md](SECURITY.md) or by opening an issue.
+functionality, and we will not try to evade a block. Rights holders can reach the maintainers
+through the contact options in [SECURITY.md](SECURITY.md) or by opening an issue.
 
 ## 4. No affiliation, endorsement or sponsorship
 
-This is an independent community project. It is **not** affiliated with, endorsed, sponsored or
-approved by Nord Pool AS or Euronext, Fraunhofer ISE / Energy-Charts, EPEX SPOT, the
-Bundesnetzagentur / SMARD, any transmission system operator, any reactor owner or operator,
-Home Assistant, Nabu Casa, the Open Home Foundation or HACS.
+This is an independent community project. It is **not** affiliated with, endorsed, sponsored,
+licensed or approved by:
+
+* Nord Pool AS or Euronext;
+* Fraunhofer ISE / Energy-Charts;
+* EPEX SPOT;
+* ENTSO-E;
+* the Bundesnetzagentur / SMARD;
+* any transmission system operator, or any reactor owner or operator;
+* Home Assistant, Nabu Casa, the Open Home Foundation or HACS.
 
 All product names, trademarks and registered trademarks are the property of their respective
-owners. They are used only to identify data sources, places and compatibility (nominative use).
-Their use does not imply any endorsement. Reactor and bidding-zone names refer to public facts.
+owners. They are used only to identify data sources, places and compatibility, and their use
+does not imply any endorsement. Reactor and bidding-zone names refer to public facts.
 
-## 5. No warranty and limitation of liability
+## 5. No warranty, no liability
 
-The Software is licensed under the [Apache License 2.0](LICENSE). It is provided **"AS IS",
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND**, express or implied. This includes, without
-limitation, any warranties of title, non-infringement, merchantability, fitness for a particular
-purpose, accuracy, completeness, timeliness or availability (License, section 7).
+The Software is licensed under the [Apache License 2.0](LICENSE). Sections 7 (Disclaimer of
+Warranty) and 8 (Limitation of Liability) of the license apply. This section only restates them
+in plain words; where they differ, the license text prevails.
 
-To the **maximum extent permitted by applicable law**, in no event shall the authors,
-maintainers, contributors or copyright holders be liable for any damages arising from the use of
-or inability to use the Software or its output. This covers direct, indirect, special,
-incidental, consequential and punitive damages, including financial loss, lost profits, lost data,
-energy costs, and costs of substitute goods or services. It applies under any legal theory, even if
-advised of the possibility of such damages (License, section 8).
+* The Software and its output are provided **"AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND**, express or implied. Nobody promises that the values are accurate, complete, timely or
+  available, or that the Software is fit for any particular purpose.
+* To the **extent permitted by applicable law**, the authors, maintainers and contributors are
+  **not liable for any damages** arising from the use of, or inability to use, the Software or
+  its output. This includes financial loss, energy costs and lost data, whether direct,
+  indirect, incidental or consequential.
 
-Nothing in this disclaimer excludes or limits liability that cannot be excluded or limited under
-mandatory applicable law (for example liability for intent or gross negligence, or for death or
-personal injury, where such limits are not permitted). If any part of this disclaimer is held
-unenforceable, the rest remains in effect.
+Nothing in this document or in the license excludes or limits liability that cannot be excluded
+or limited under mandatory law, for example for intent or gross negligence.
 
 ## 6. Non-commercial open-source project
 
-The Software is free and open-source software. It is developed and supplied **outside the course
-of any commercial activity**. The maintainers charge nothing for it, do not sell support or
-services around it, do not accept payment for it, and do not use it to collect personal data (see
-[PRIVACY.md](PRIVACY.md)).
+The Software is free and open-source software, developed by volunteers in their spare time and
+supplied **outside the course of any commercial activity**. The maintainers:
+
+* charge nothing for it;
+* do not sell support or services around it;
+* accept no payments or donations for it;
+* do not require or collect personal data (see [PRIVACY.md](PRIVACY.md)).
+
+It is not a commercial product, carries no CE marking, and comes with no commitment to support
+or security updates.
 
 ## 7. Availability and changes
 
@@ -106,5 +155,5 @@ fixes or continued availability.
 
 ---
 
-*This disclaimer is not legal advice. If you need certainty about your own use, consult a
+*This document is not legal advice. If you need certainty about your own use, consult a
 qualified lawyer.*

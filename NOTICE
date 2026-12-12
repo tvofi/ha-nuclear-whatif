@@ -1,29 +1,5 @@
 Nuclear What-If Prices (ha-nuclear-whatif)
 Copyright 2026 The ha-nuclear-whatif contributors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
-
-This is an independent community project. It is not affiliated with, endorsed or
-sponsored by Nord Pool AS / Euronext, Fraunhofer ISE (Energy-Charts), EPEX SPOT,
-Bundesnetzagentur / SMARD, Home Assistant, Nabu Casa, the Open Home Foundation or HACS.
-All trademarks are the property of their respective owners.
-
-DATA
-This repository contains no market data. At runtime, each installation fetches data
-directly from:
-  - the Nord Pool data portal (https://data.nordpoolgroup.com), subject to Nord Pool's
-    terms of use;
-  - the Energy-Charts API by Fraunhofer ISE (https://api.energy-charts.info), subject
-    to the licence stated in each response (some series "private and internal use
-    only"; others CC BY 4.0, attribution: energy-charts.info and/or
-    Bundesnetzagentur | SMARD.de).
-Test fixtures in tests/ are synthetic and do not contain provider data.
-
-THIRD-PARTY SOFTWARE (installed separately, not bundled)
-  - SciPy  (BSD-3-Clause)  https://scipy.org
-  - NumPy  (BSD-3-Clause)  https://numpy.org
-  - HiGHS, via SciPy (MIT) https://highs.dev
-  - Home Assistant (Apache-2.0) https://www.home-assistant.io
-
-See DISCLAIMER.md for the full disclaimer, including no warranty and limitation of
-liability.
+This product includes software developed by the ha-nuclear-whatif contributors
+(https://github.com/tvofi-seat-author/ha-nuclear-whatif).

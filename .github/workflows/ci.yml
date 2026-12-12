@@ -51,7 +51,7 @@ jobs:
         run: |
           bad=$(git ls-files | grep -E '(\.whatif_cache\.json|nuclear_whatif\..*\.(cache|results)|/\.storage/)' || true)
           if [ -n "$bad" ]; then echo "::error::provider data/cache files must not be committed:"; echo "$bad"; exit 1; fi
-          if git grep -nI -E 'dataportal-api\.nordpoolgroup\.com|api\.energy-charts\.info' -- tests/ ; then
+          if git grep -nI -E 'dataportal-api\.nordpoolgroup\.com|api\.energy-charts\.info|web-api\.tp\.entsoe\.eu' -- tests/ ; then
             echo "::error::tests must not contact real data providers (use synthetic fixtures)"; exit 1
           fi
       - name: Legal files present

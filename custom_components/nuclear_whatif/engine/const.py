@@ -33,36 +33,22 @@ ALL_ZONES: tuple[str, ...] = REPORT_ZONES + OUTER_ZONES
 # Zones whose day-ahead price is read from the Nord Pool data portal.
 NORDPOOL_PRICE_AREAS: tuple[str, ...] = (*REPORT_ZONES, "FR", "BE", "AT")
 # Zones whose day-ahead price is read from Energy-Charts (bidding-zone code).
-EC_DAY_PRICE: dict[str, str] = {"CEPS": "CZ", "SK": "SK"}
+# Only zones that Energy-Charts licenses as CC BY 4.0 may appear here: prices for many
+# other zones (e.g. SE1-SE3, NO1, FI, the Baltics, SK) are "private and internal use only".
+EC_PRICE_ALLOWED: frozenset[str] = frozenset({"CZ"})
+EC_DAY_PRICE: dict[str, str] = {"CEPS": "CZ"}
+# Zones without a price source of their own use a closely coupled neighbour's price.
+PRICE_PROXY: dict[str, str] = {"SK": "CEPS"}
+
+# Day-ahead flows are fetched per area; every border appears in both of its areas' answers.
+# These 13 areas cover every border in BORDER_LIST (a minimum vertex cover, plus SE3 and NO2
+# so that HVDC borders are read from the same side as before, as losses differ per side).
+FLOW_AREAS: tuple[str, ...] = (
+    "SE2", "SE3", "SE4", "NO1", "NO2", "NO4", "NO5", "FI", "DK1", "LV", "GER", "PL", "NL",
+)  # fmt: skip
 
 ALIASES: dict[str, str] = {"SE4 (SWL)": "SE4", "SE3 (SWL)": "SE3"}
 
-# Energy-Charts bidding-zone code per model zone (history used for curve fitting).
-EC_BZN: dict[str, str] = {
-    "SE1": "SE1",
-    "SE2": "SE2",
-    "SE3": "SE3",
-    "SE4": "SE4",
-    "NO1": "NO1",
-    "NO2": "NO2",
-    "NO3": "NO3",
-    "NO4": "NO4",
-    "NO5": "NO5",
-    "FI": "FI",
-    "DK1": "DK1",
-    "DK2": "DK2",
-    "EE": "EE",
-    "LV": "LV",
-    "LT": "LT",
-    "GER": "DE-LU",
-    "PL": "PL",
-    "NL": "NL",
-    "FR": "FR",
-    "BE": "BE",
-    "AT": "AT",
-    "CEPS": "CZ",
-    "SK": "SK",
-}
 
 # Country groups. A dispatchable supply curve is fitted per Energy-Charts country and split
 # over its zones by `shares`. `load` = typical winter load (MW) per zone (scales elasticity).
@@ -202,6 +188,9 @@ DE_VRE_COLUMNS = (
 DEMAND_ELASTICITY = 0.03  # share of load given up per +100 €/MWh
 MIN_FLEX_SLOPE = 0.01  # generic flexibility, share of load per 100 €/MWh
 HISTORY_DAYS = 28  # calibration window for the supply curves
+# The Nord Pool data portal serves recent days without login and answers HTTP 401 for
+# older ones (observed boundary: about 61 days). Never ask for anything older than this.
+NORDPOOL_FREE_DAYS = 60
 DEFAULT_AVAILABILITY = 0.90
 
 SCENARIOS: dict[str, str] = {

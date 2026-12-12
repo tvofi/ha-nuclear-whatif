@@ -131,7 +131,7 @@ def ec_price(bzn: str, start: dt.date, end: dt.date) -> dict:
         ts += day_ts(d, 3600)
         d += dt.timedelta(days=1)
     return {
-        "license_info": "synthetic test data",
+        "license_info": "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from synthetic test data",
         "unix_seconds": ts,
         "price": [zone_price(zone, t) for t in ts],
     }
@@ -189,3 +189,63 @@ class FakeClient:
     async def ec_forecast_de(self, ptype, day):
         self.requests_made += 1
         return ec_forecast_de(ptype, day)
+
+
+# ---------------------------------------------------------------------- ENTSO-E
+_NS = "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"
+_ACK = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<Acknowledgement_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-1:'
+    'acknowledgementdocument:7:0"><Reason><code>999</code>'
+    "<text>No matching data found for Data item ...</text></Reason>"
+    "</Acknowledgement_MarketDocument>"
+)
+
+
+def _publication(t0: int, t1: int, values: list[float], tag: str, step: int = MTU) -> str:
+    def iso(t: int) -> str:
+        return dt.datetime.fromtimestamp(t, dt.UTC).strftime("%Y-%m-%dT%H:%MZ")
+
+    pts = "".join(
+        f"<Point><position>{i + 1}</position><{tag}>{v}</{tag}></Point>"
+        for i, v in enumerate(values)
+    )
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?><Publication_MarketDocument xmlns="{_NS}">'
+        f"<TimeSeries><curveType>A03</curveType><Period><timeInterval><start>{iso(t0)}</start>"
+        f"<end>{iso(t1)}</end></timeInterval><resolution>PT{step // 60}M</resolution>{pts}"
+        "</Period></TimeSeries></Publication_MarketDocument>"
+    )
+
+
+def entsoe_response(params: dict[str, str]) -> str:
+    """Synthetic ENTSO-E answer for an A44 (prices) or A09 (scheduled exchange) query."""
+    from custom_components.nuclear_whatif.engine.entsoe import EIC
+
+    zone_of = {v: k for k, v in EIC.items()}
+    t0 = int(
+        dt.datetime.strptime(params["periodStart"], "%Y%m%d%H%M").replace(tzinfo=dt.UTC).timestamp()
+    )
+    t1 = int(
+        dt.datetime.strptime(params["periodEnd"], "%Y%m%d%H%M").replace(tzinfo=dt.UTC).timestamp()
+    )
+    ts = list(range(t0, t1, MTU))
+    if params["documentType"] == "A44":
+        zone = zone_of[params["in_Domain"]]
+        return _publication(t0, t1, [zone_price(zone, t) for t in ts], "price.amount")
+    src, dst = zone_of[params["out_Domain"]], zone_of[params["in_Domain"]]
+    if (src, dst) in C.BORDERS:
+        q = [max(0.0, border_flow(src, dst, t)) for t in ts]
+    elif (dst, src) in C.BORDERS:
+        q = [max(0.0, -border_flow(dst, src, t)) for t in ts]
+    else:
+        return _ACK
+    return _publication(t0, t1, q, "quantity")
+
+
+class FakeEntsoeClient(FakeClient):
+    """FakeClient that also answers ENTSO-E text requests."""
+
+    async def get_text(self, pacer, url, params, *, acknowledgement_400=False):
+        self.requests_made += 1
+        return entsoe_response(params)

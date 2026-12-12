@@ -15,5 +15,12 @@ guaranteed response time.
 
 If you represent a data provider or rights holder and have a concern about how this project
 accesses or describes your data or marks, please contact the maintainers through the same
-private reporting channel, or open an issue. We will respond promptly, and if needed we will
+private reporting channel, or open an issue. We will respond as soon as we reasonably can, and if needed we will
 change or withdraw the affected functionality.
+
+## Scope and status
+
+This is a non-commercial, volunteer open-source project. It is not a product placed on the
+market under the EU Cyber Resilience Act (Regulation (EU) 2024/2847), has no CE marking, and
+comes with no commitment to security updates. Anyone who integrates it into a commercial
+product or service is responsible for their own due diligence.

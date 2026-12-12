@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import random
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -18,21 +19,27 @@ from .const import (
     ACTUAL,
     CONF_AVAILABILITY,
     CONF_BORDER_MODE,
+    CONF_ENTSOE_TOKEN,
     CONF_HISTORY_DAYS,
     CONF_SCENARIOS,
+    CONF_SOURCE,
     CONF_ZONES,
     DEFAULT_AVAILABILITY,
     DEFAULT_BORDER_MODE,
     DEFAULT_HISTORY_DAYS,
     DEFAULT_SCENARIOS,
+    DEFAULT_SOURCE,
     DEFAULT_ZONES,
     DOMAIN,
+    SOURCE_ENTSOE,
     TOMORROW_AFTER_HOUR_CET,
     UPDATE_INTERVAL_S,
     USER_AGENT,
 )
 from .engine import cache as K, model, service
-from .engine.api import ApiError, DataClient
+from .engine.api import AccessDenied, ApiError, DataClient
+from .engine.entsoe import EntsoeSource
+from .sources import HaNordPoolPrices
 from .statistics import async_import_day
 
 if TYPE_CHECKING:
@@ -40,6 +47,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 STORAGE_VERSION = 1
+ACCESS_DENIED_RETRY_S = 6 * 3600
 
 
 class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -73,7 +81,16 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.status = "starting"
         self.status_detail = ""
         self.last_error: str | None = None
-        self.client = DataClient(async_get_clientsession(hass), USER_AGENT)
+        self.source_name = str(opts.get(CONF_SOURCE, DEFAULT_SOURCE))
+        raw = DataClient(async_get_clientsession(hass), USER_AGENT)
+        self.source: EntsoeSource | None = None
+        if self.source_name == SOURCE_ENTSOE and opts.get(CONF_ENTSOE_TOKEN):
+            self.source = EntsoeSource(raw, str(opts[CONF_ENTSOE_TOKEN]))
+            self.client: Any = raw
+        else:
+            self.source_name = "nordpool"
+            # prefer Home Assistant's built-in Nord Pool integration for prices, if set up
+            self.client = HaNordPoolPrices(hass, raw)
         self._tick_unsub = None
 
     # ------------------------------------------------------------------ lifecycle
@@ -84,6 +101,12 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.cache = await self._cache_store.async_load() or K.new_cache()
         for key, val in K.new_cache().items():
             self.cache.setdefault(key, val)
+        if self.cache.get("day_ahead_source") != self.source_name:
+            # days one source could not deliver may be available from the other
+            for key in ("np_prices", "np_flows"):
+                for d in [d for d, e in self.cache[key].items() if not e.get("ts")]:
+                    del self.cache[key][d]
+            self.cache["day_ahead_source"] = self.source_name
         self.async_set_updated_data(self.results)
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -122,9 +145,16 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.results:
             await self._import_all_statistics()
         while True:
+            pause = UPDATE_INTERVAL_S + random.uniform(0, 120)  # spread installs apart
             try:
                 more = await self._step()
                 self.last_error = None
+            except AccessDenied as err:
+                # The provider refuses current data: do not hammer it, try again much later.
+                self.last_error = f"access refused by data provider: {err}"
+                self.status = "error"
+                _LOGGER.warning("Nuclear what-if: %s; next attempt in 6 hours", err)
+                more, pause = False, ACCESS_DENIED_RETRY_S
             except (ApiError, model.ModelError) as err:
                 self.last_error = str(err)
                 self.status = "error"
@@ -138,7 +168,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.exception("Nuclear what-if: unexpected error")
                 more = False
             self.async_update_listeners()
-            await asyncio.sleep(1 if more else UPDATE_INTERVAL_S)
+            await asyncio.sleep(1 if more else pause)
 
     def _progress(self, message: str) -> None:
         self.status_detail = message
@@ -165,6 +195,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 today=today,
                 de_full=de_full,
                 progress=self._progress,
+                source=self.source,
             )
             await self._cache_store.async_save(self.cache)
             if key not in self.cache["np_prices"] or not self.cache["np_prices"][key]["ts"]:
@@ -180,10 +211,12 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if result and "prices" in result:
                 await async_import_day(self.hass, result, self.zones, [ACTUAL, *self.scenarios])
 
+        earliest = service.earliest_day(today, self.source)
         missing = [
             today - dt.timedelta(days=k)
             for k in range(1, self.history_days + 1)
             if (today - dt.timedelta(days=k)).isoformat() not in self.results
+            and today - dt.timedelta(days=k) >= earliest
         ]
         self._prune(today)
         if not missing:
@@ -199,10 +232,17 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             de_full=False,
             flow_days=[],
             progress=self._progress,
+            source=self.source,
         )
         day = missing[0]
         await service.ensure_data(
-            self.client, self.cache, [day], today=today, de_full=de_full, progress=self._progress
+            self.client,
+            self.cache,
+            [day],
+            today=today,
+            de_full=de_full,
+            progress=self._progress,
+            source=self.source,
         )
         await self._cache_store.async_save(self.cache)
         try:
@@ -221,7 +261,13 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         key = day.isoformat()
 
         def work() -> dict[str, Any]:
-            inp = model.build_inputs(self.cache, key, resolution, de_full=de_full)
+            inp = model.build_inputs(
+                self.cache,
+                key,
+                resolution,
+                de_full=de_full,
+                earliest=service.earliest_day(self._today(), self.source).isoformat(),
+            )
             return model.run(inp, self.model_options)
 
         result = await self.hass.async_add_executor_job(work)
@@ -234,7 +280,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         oldest = today - dt.timedelta(days=self.history_days)
         for key in [k for k in self.results if k < oldest.isoformat()]:
             del self.results[key]
-        K.prune(self.cache, service.oldest_needed(today, self.history_days))
+        K.prune(self.cache, service.oldest_needed(today, self.history_days, self.source))
 
     async def _import_all_statistics(self) -> None:
         for result in self.results.values():

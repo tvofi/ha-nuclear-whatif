@@ -96,3 +96,19 @@ async def test_pacer_spaces_requests(fast_sleep) -> None:
             pass
     assert len(fast_sleep) == 2
     assert all(30 < w <= 31 for w in fast_sleep)
+
+
+async def test_access_denied_is_not_retried(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, fast_sleep
+) -> None:
+    aioclient_mock.get(f"{api.NORDPOOL_API}/DayAheadPrices", status=401)
+    c = _client(hass)
+    with pytest.raises(api.AccessDenied):
+        await c.nordpool_prices(DAY, ("SE3",))
+    assert c.requests_made == 1
+    assert fast_sleep == []
+
+
+def test_nordpool_pacing_is_conservative() -> None:
+    assert api.NORDPOOL_MIN_INTERVAL >= 5
+    assert api.ENERGY_CHARTS_MIN_INTERVAL >= 30

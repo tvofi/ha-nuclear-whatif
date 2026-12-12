@@ -125,3 +125,62 @@ def test_ensure_data_is_incremental(filled_cache) -> None:
     client = FakeClient()
     asyncio.run(service.ensure_data(client, filled_cache, [DAY], today=DAY))
     assert client.requests_made == 0
+
+
+def test_only_cc_by_price_zones_are_requested() -> None:
+    from custom_components.nuclear_whatif.engine import const as C
+
+    assert set(C.EC_DAY_PRICE.values()) <= C.EC_PRICE_ALLOWED == {"CZ"}
+    assert C.HISTORY_DAYS + 2 < C.NORDPOOL_FREE_DAYS
+
+
+def test_ec_price_licence_fails_closed() -> None:
+    cache = K.new_cache()
+    payload = {"unix_seconds": [1797030000], "price": [50.0], "license_info": "private use"}
+    K.ingest_ec_price(cache, "CZ", payload, ["2026-12-11"])
+    assert cache["ec_price"]["CZ"]["2026-12-11"]["ts"] == []
+    ok = {**payload, "license_info": "CC BY 4.0 (creativecommons.org) from SMARD.de"}
+    assert not K.ec_price_licence_ok("SK", ok)
+    assert K.ec_price_licence_ok("CZ", ok)
+    cache["ec_price"]["SK"] = {"2026-12-11": {"ts": [1], "p": [1.0]}}
+    K.prune(cache, DAY - dt.timedelta(days=90))
+    assert "SK" not in cache["ec_price"]
+
+
+def test_calibration_window_stays_in_available_period() -> None:
+    plain = model.calibration_days(DAY)
+    assert plain[0] == DAY - dt.timedelta(days=28) and plain[-1] == DAY - dt.timedelta(days=1)
+    earliest = DAY - dt.timedelta(days=60)
+    old = DAY - dt.timedelta(days=45)
+    win = model.calibration_days(old, earliest)
+    assert len(win) == 28 and old not in win
+    assert win[0] == earliest and win[-1] == earliest + dt.timedelta(days=28)
+    assert service.oldest_needed(DAY, 60) == earliest
+
+
+def test_denied_past_days_are_never_requested_again() -> None:
+    import asyncio
+
+    from custom_components.nuclear_whatif.engine.api import AccessDenied
+
+    class Denying(FakeClient):
+        async def nordpool_prices(self, day, areas):
+            self.requests_made += 1
+            if day < DAY - dt.timedelta(days=20):
+                raise AccessDenied("HTTP 401")
+            return await super().nordpool_prices(day, areas)
+
+    cache = K.new_cache()
+    client = Denying()
+    old = DAY - dt.timedelta(days=10)
+    asyncio.run(service.ensure_data(client, cache, [old], today=DAY, flow_days=[]))
+    denied = (DAY - dt.timedelta(days=30)).isoformat()
+    assert cache["np_prices"][denied] == {"ts": [], "a": {}}
+    n = client.requests_made
+    asyncio.run(service.ensure_data(client, cache, [old], today=DAY, flow_days=[]))
+    assert client.requests_made == n
+    # a day older than the openly served period is not requested at all
+    asyncio.run(
+        service.ensure_data(client, cache, [DAY - dt.timedelta(days=70)], today=DAY, flow_days=[])
+    )
+    assert client.requests_made == n

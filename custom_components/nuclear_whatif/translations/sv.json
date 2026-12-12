@@ -4,28 +4,35 @@
       "single_instance_allowed": "Redan konfigurerad. Ändra inställningarna via integrationens alternativ."
     },
     "error": {
-      "must_accept": "Du måste godta villkoren för att fortsätta.",
+      "must_accept": "Bekräfta att du har förstått detta för att fortsätta.",
       "no_zones": "Välj minst ett elområde.",
-      "no_scenarios": "Välj minst ett scenario."
+      "no_scenarios": "Välj minst ett scenario.",
+      "token_required": "Ange din ENTSO-E-token eller välj Nord Pool.",
+      "invalid_token": "ENTSO-E godtog inte denna token.",
+      "cannot_connect": "Kunde inte nå datakällan. Försök igen senare."
     },
     "step": {
       "user": {
         "title": "Kärnkraft – tänk om-priser",
-        "description": "Beräknar **hypotetiska** spotpriser, alltså vad de *kanske* hade blivit med mer kärnkraft i Sverige och Tyskland. Resultaten är modelluppskattningar. De är **inte** verkliga, prognostiserade eller officiella priser och kan vara fel.\n\nDin Home Assistant hämtar indata direkt från Nord Pools dataportal och Energy-Charts (Fraunhofer ISE). Leverantörernas villkor tillåter bara privat, intern användning. Detta oberoende projekt är inte knutet till eller godkänt av dem och tillhandahålls utan några garantier. Se [ansvarsfriskrivningen](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "description": "Beräknar **hypotetiska** spotpriser, alltså vad de *kanske* hade blivit med mer kärnkraft i Sverige och Tyskland. Det är modelluppskattningar, **inte** verkliga, prognostiserade eller officiella priser, och de kan vara fel. Förlita dig inte på dem för beslut eller automationer.\n\nDin Home Assistant hämtar själv indata direkt från Nord Pools dataportal (eller ENTSO-E:s transparensplattform, om du väljer den nedan) och Energy-Charts (Fraunhofer ISE). Projektet har inget avtal med någon leverantör. Enligt Nord Pools villkor tillåts inte automatisk datautvinning, och data får inte spridas vidare utan skriftligt medgivande. Integrationen gör bara några få, långsamma anrop per dag, men en leverantör kan när som helst blockera åtkomsten. Du avgör själv om din användning är tillåten; publicera inte data eller resultat. Detta oberoende projekt är inte knutet till eller godkänt av leverantörerna och tillhandahålls utan några garantier. Se [ansvarsfriskrivningen](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
         "data": {
           "zones": "Elområden",
           "scenarios": "Scenarier",
           "history_days": "Historik att beräkna (dagar)",
           "border_mode": "Antagande om överföringskapacitet",
           "availability": "Reaktortillgänglighet",
-          "accept_terms": "Jag förstår att värdena är hypotetiska, att jag bara använder dem privat och icke-kommersiellt och att jag godtar ansvarsfriskrivningen och datakällornas villkor."
+          "accept_terms": "Jag förstår att värdena är hypotetiska uppskattningar utan garantier, och att jag själv ansvarar för att följa datakällornas villkor när min Home Assistant hämtar deras data.",
+          "data_source": "Datakälla för spotpriser",
+          "entsoe_token": "ENTSO-E-token"
         },
         "data_description": {
           "zones": "En prissensor skapas för varje elområde och serie.",
           "scenarios": "Kontrafaktiska scenarier som beräknas. Det faktiska priset visas alltid som jämförelse.",
-          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att respektera datakällornas begränsningar; 30 dagar tar ungefär 1–2 timmar första gången.",
+          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att belasta datakällorna så lite som möjligt; 30 dagar tar ungefär en timme första gången. Dagar som dataportalen inte längre visar öppet (äldre än ungefär två månader) hoppas över.",
           "border_mode": "'Dagens flaskhalsar' låser dagens överbelastade gränser till dagens flöde (standard). 'Typisk NTC' låter kraften spridas friare. Tillsammans ger de ett intervall.",
-          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift."
+          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift.",
+          "data_source": "'Nord Pool' kräver inget konto. Priser läses via Home Assistants inbyggda Nord Pool-integration om du har den, annars från Nord Pools dataportal. 'ENTSO-E' använder transparensplattformens officiella maskingränssnitt med din egen kostnadsfria token och har ingen tvåmånadersgräns för historik.",
+          "entsoe_token": "Bara för ENTSO-E. Registrera dig på transparency.entsoe.eu och begär API-åtkomst; token sparas bara i din Home Assistant."
         }
       }
     }
@@ -33,7 +40,10 @@
   "options": {
     "error": {
       "no_zones": "Välj minst ett elområde.",
-      "no_scenarios": "Välj minst ett scenario."
+      "no_scenarios": "Välj minst ett scenario.",
+      "token_required": "Ange din ENTSO-E-token eller välj Nord Pool.",
+      "invalid_token": "ENTSO-E godtog inte denna token.",
+      "cannot_connect": "Kunde inte nå datakällan. Försök igen senare."
     },
     "step": {
       "init": {
@@ -44,14 +54,18 @@
           "scenarios": "Scenarier",
           "history_days": "Historik att beräkna (dagar)",
           "border_mode": "Antagande om överföringskapacitet",
-          "availability": "Reaktortillgänglighet"
+          "availability": "Reaktortillgänglighet",
+          "data_source": "Datakälla för spotpriser",
+          "entsoe_token": "ENTSO-E-token"
         },
         "data_description": {
           "zones": "En prissensor skapas för varje elområde och serie.",
           "scenarios": "Kontrafaktiska scenarier som beräknas. Det faktiska priset visas alltid som jämförelse.",
-          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att respektera datakällornas begränsningar; 30 dagar tar ungefär 1–2 timmar första gången.",
+          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att belasta datakällorna så lite som möjligt; 30 dagar tar ungefär en timme första gången. Dagar som dataportalen inte längre visar öppet (äldre än ungefär två månader) hoppas över.",
           "border_mode": "'Dagens flaskhalsar' låser dagens överbelastade gränser till dagens flöde (standard). 'Typisk NTC' låter kraften spridas friare. Tillsammans ger de ett intervall.",
-          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift."
+          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift.",
+          "data_source": "'Nord Pool' kräver inget konto. Priser läses via Home Assistants inbyggda Nord Pool-integration om du har den, annars från Nord Pools dataportal. 'ENTSO-E' använder transparensplattformens officiella maskingränssnitt med din egen kostnadsfria token och har ingen tvåmånadersgräns för historik.",
+          "entsoe_token": "Bara för ENTSO-E. Registrera dig på transparency.entsoe.eu och begär API-åtkomst; token sparas bara i din Home Assistant."
         }
       }
     }
@@ -92,6 +106,12 @@
       "options": {
         "today": "Dagens flaskhalsar (standard)",
         "ntc": "Typisk NTC (friare nät)"
+      }
+    },
+    "data_source": {
+      "options": {
+        "nordpool": "Nord Pool (inget konto behövs)",
+        "entsoe": "ENTSO-E transparensplattform (egen token)"
       }
     }
   },

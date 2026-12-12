@@ -1,0 +1,152 @@
+"""Setup, worker, sensors, statistics and diagnostics on synthetic data."""
+
+from __future__ import annotations
+
+from unittest.mock import patch
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+import pytest
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.nuclear_whatif.const import (
+    CONF_AVAILABILITY,
+    CONF_BORDER_MODE,
+    CONF_HISTORY_DAYS,
+    CONF_SCENARIOS,
+    CONF_ZONES,
+    DOMAIN,
+)
+from custom_components.nuclear_whatif.diagnostics import async_get_config_entry_diagnostics
+from custom_components.nuclear_whatif.engine.api import ApiError
+
+OPTIONS = {
+    CONF_ZONES: ["SE3", "SE4"],
+    CONF_SCENARIOS: ["s1", "s3"],
+    CONF_HISTORY_DAYS: 1,
+    CONF_BORDER_MODE: "today",
+    CONF_AVAILABILITY: 90,
+}
+
+
+async def _setup(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, options=OPTIONS)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def test_full_cycle(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, no_worker, fake_client
+) -> None:
+    freezer.move_to("2026-12-12T09:07:00+00:00")
+    hass.config.components.add("recorder")
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    coord = entry.runtime_data
+
+    status = hass.states.get("sensor.nuclear_what_if_prices_model_status")
+    assert status is not None and status.state == "starting"
+    price = "sensor.nuclear_what_if_prices_se3_s1_price"
+    assert hass.states.get(price).state == "unavailable"
+
+    with patch(
+        "homeassistant.components.recorder.statistics.async_add_external_statistics"
+    ) as add_stats:
+        assert await coord._step() is True  # today computed, one history day pending
+        assert await coord._step() is False  # history done
+    assert coord.status == "ready"
+    assert add_stats.called
+    meta = add_stats.call_args_list[0].args[1]
+    assert meta["source"] == DOMAIN and meta["statistic_id"].startswith(f"{DOMAIN}:")
+    assert "mean_type" in meta
+    assert "unit_class" in meta
+    # only hours that have started are imported (09:07 UTC -> hours 23:00..09:00 UTC)
+    today_calls = [c for c in add_stats.call_args_list
+                   if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1"]
+    assert all(s["start"].timestamp() <= 1797066420 for c in today_calls for s in c.args[2])
+
+    # later in the day, the next cycle adds the new hours
+    freezer.move_to("2026-12-12T20:30:00+00:00")
+    with patch("homeassistant.components.recorder.statistics.async_add_external_statistics"
+               ) as add_later:
+        coord.history_days = 1
+        assert await coord._step() is False
+    starts = [s["start"].hour for c in add_later.call_args_list
+              if c.args[1]["statistic_id"] == f"{DOMAIN}:se3_s1" for s in c.args[2]]
+    assert 20 in starts
+
+    coord.async_update_listeners()
+    await hass.async_block_till_done()
+    state = hass.states.get(price)
+    assert state.state not in ("unavailable", "unknown")
+    assert state.attributes["unit_of_measurement"] == "EUR/MWh"
+    assert len(state.attributes["today"]) == 96
+    assert state.attributes["hypothetical"] is True
+    assert state.attributes["change_vs_actual_today"] < 0
+    actual = hass.states.get("sensor.nuclear_what_if_prices_se3_actual_price")
+    assert actual.attributes["hypothetical"] is False
+    assert float(state.state) <= float(actual.state) + 0.6
+    assert coord.history_available() == 1
+
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["status"] == "ready"
+    assert "prices" not in str(diag["days"])  # no price data in diagnostics
+
+    # results persist across a reload without new requests for finished days
+    made = fake_client.requests_made
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    with patch("homeassistant.components.recorder.statistics.async_add_external_statistics"):
+        assert await coord._step() is False
+    assert fake_client.requests_made == made
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_tomorrow_and_errors(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, no_worker, fake_client
+) -> None:
+    freezer.move_to("2026-12-12T13:30:00+00:00")  # after the auction publication
+    entry = await _setup(hass)
+    coord = entry.runtime_data
+    coord.history_days = 0
+    assert await coord._step() is False
+    assert "2026-12-13" in coord.results
+    state = hass.states.get("sensor.nuclear_what_if_prices_se4_s3_price")
+    coord.async_update_listeners()
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.nuclear_what_if_prices_se4_s3_price")
+    assert len(state.attributes["tomorrow"]) == 96
+
+    with patch.object(type(fake_client), "nordpool_prices", side_effect=ApiError("boom")):
+        coord.results.clear()
+        coord.cache["np_prices"].clear()
+        with pytest.raises(ApiError, match="boom"):
+            await coord._step()
+
+
+async def test_worker_survives_errors(hass: HomeAssistant, fake_client) -> None:
+    """The real worker loop catches errors and reports them in the status sensor."""
+    entry = MockConfigEntry(domain=DOMAIN, options=OPTIONS)
+    entry.add_to_hass(hass)
+    with (
+        patch(
+            "custom_components.nuclear_whatif.coordinator.WhatIfCoordinator._step",
+            side_effect=ApiError("provider down"),
+        ),
+        patch("custom_components.nuclear_whatif.coordinator.UPDATE_INTERVAL_S", 3600),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        coord = entry.runtime_data
+        for _ in range(5):
+            await hass.async_block_till_done()
+        assert coord.status == "error"
+        assert "provider down" in coord.last_error
+        assert await hass.config_entries.async_unload(entry.entry_id)

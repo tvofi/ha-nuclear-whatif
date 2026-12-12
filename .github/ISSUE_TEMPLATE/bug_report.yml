@@ -1,0 +1,34 @@
+name: Bug report
+description: Something is not working as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **do not paste price data or raw API responses**: the data providers' terms do not allow redistributing them. Diagnostics from this integration contain no price data and are fine to attach.
+  - type: input
+    id: version
+    attributes: { label: Integration version, placeholder: "0.1.0" }
+    validations: { required: true }
+  - type: input
+    id: ha_version
+    attributes: { label: Home Assistant version, placeholder: "2026.12.2" }
+    validations: { required: true }
+  - type: input
+    id: hardware
+    attributes: { label: Installation type and hardware, placeholder: "Home Assistant OS on Raspberry Pi 5" }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: Settings → System → Logs, filtered for `nuclear_whatif`.
+      render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Attach the diagnostics file from the integration page (contains no price data).

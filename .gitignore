@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# never commit provider data
+.whatif_cache.json
+*.whatif.json
+.storage/

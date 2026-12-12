@@ -1,0 +1,168 @@
+<p align="center">
+  <img src="custom_components/nuclear_whatif/brand/icon@2x.png" alt="" width="96">
+</p>
+
+# Nuclear What-If Prices
+
+[![CI](https://github.com/tvofi-seat-author/ha-nuclear-whatif/actions/workflows/ci.yml/badge.svg)](https://github.com/tvofi-seat-author/ha-nuclear-whatif/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tvofi-seat-author/ha-nuclear-whatif)](https://github.com/tvofi-seat-author/ha-nuclear-whatif/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+**What would today's electricity price be if Sweden had kept its closed reactors and Germany
+hadn't phased out nuclear power?** This Home Assistant integration shows today's actual
+day-ahead price next to model estimates for three "what-if" scenarios, for every Nordic and
+Baltic bidding zone plus Germany, Poland and the Netherlands. It also keeps up to 60 days of
+history.
+
+> [!IMPORTANT]
+> The scenario prices are **hypothetical model estimates**, not real or forecast prices.
+> They are for private, non-commercial use only. Do not use them for trading, billing or any
+> financial decision. This is an independent project, not affiliated with Nord Pool,
+> Fraunhofer ISE, Home Assistant or anyone else. Read the [disclaimer](DISCLAIMER.md).
+
+## Scenarios
+
+| | What changes | Extra capacity |
+|---|---|---|
+| **S1** | Sweden still has Ringhals 1–2 and Oskarshamn 1–2 (closed 2015–2020) | +2.9 GW in SE3 |
+| **S2** | S1, and Germany never phased out nuclear: all 17 reactors running in 2010 | +20.5 GW in DE |
+| **S3** | S2, plus Barsebäck 1–2 (closed 1999/2005) | +1.2 GW in SE4 |
+| S2-full *(optional)* | Like S2, but Germany also skips the rest of the *Energiewende*: wind and solar at 2010 levels, retired coal kept | |
+| S3-full *(optional)* | S2-full + Barsebäck | |
+
+All added reactors are assumed to be 90 % available (configurable) and to bid 5 €/MWh.
+
+## What you get
+
+* **A price sensor for each bidding zone and series** you choose, e.g. `sensor.nuclear_what_if_prices_se3_s1_price`.
+  * The state is the price of the current 15-minute period, in €/MWh.
+  * Attributes: `today` and `tomorrow` (lists of `start`/`end`/`value`, ready for chart cards), `average_today`, `min_today`, `max_today` and `change_vs_actual_today`.
+  * An **"Actual"** sensor per zone shows the real day-ahead price, for comparison.
+* **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration.
+* **A "Model status" sensor** that shows `ready`, `calculating`, `calculating history` or `error`, with details as attributes.
+* Tomorrow's scenario prices once the day-ahead auction has been published (around 13:00 CET).
+
+## Requirements
+
+* Home Assistant **2026.11 or newer**, on 64-bit hardware (x86-64 or ARM64), with internet access.
+* The [Recorder](https://www.home-assistant.io/integrations/recorder/) (enabled by default) for history.
+* About 30 MB of disk space for the SciPy library, which is installed automatically.
+
+## Installation
+
+### From the Marketplace (recommended)
+
+1. Click this button. It opens the repository in your Home Assistant Marketplace and offers to add it if needed:
+
+   [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tvofi-seat-author&repository=ha-nuclear-whatif&category=integration)
+
+2. Select **Download**, then restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and search for **Nuclear What-If Prices**.
+
+> On Home Assistant versions before 2026.11, which have the separate HACS add-on, add
+> `https://github.com/tvofi-seat-author/ha-nuclear-whatif` as a custom repository of type
+> *Integration* in HACS.
+
+### Manual
+
+Copy `custom_components/nuclear_whatif` from the [latest release](https://github.com/tvofi-seat-author/ha-nuclear-whatif/releases)
+into the `custom_components` folder of your Home Assistant configuration, then restart.
+
+## Configuration
+
+Setup is done in the UI. You will be asked for:
+
+| Option | Default | Description |
+|---|---|---|
+| Bidding zones | SE3, SE4 | Zones to create sensors for. All zones are always modelled together. |
+| Scenarios | S1, S2, S3 | Scenarios to calculate. |
+| History to calculate | 30 days | 0–60 past days to backfill into statistics. |
+| Cross-border capacity assumption | Today's congestion | *Today's congestion* keeps today's congested borders at today's flow. *Typical NTC* lets power spread more freely. The two give a range. |
+| Reactor availability | 90 % | Share of the added reactor capacity assumed to be running. |
+
+You must also confirm that you understand the values are hypothetical and are for private,
+non-commercial use. You can change everything later under **Configure**. Changing scenarios,
+the border assumption or availability recalculates the history locally, without fetching the
+data again.
+
+### First run: please be patient
+
+The data providers limit how fast data may be fetched, and this integration stays well below
+those limits on purpose:
+
+* **Today's prices** are ready about **10 minutes** after setup. This includes four weeks of
+  calibration data.
+* **History** then fills in at about 1–2 minutes per day, so 30 days take roughly an hour.
+
+Both steps happen in the background. Follow the progress in the *Model status* sensor.
+
+## Dashboards
+
+**History graph** (built-in *Statistics graph* card):
+
+```yaml
+type: statistics-graph
+title: SE3 – actual vs. what-if (daily mean)
+period: day
+days_to_show: 60
+chart_type: line
+stat_types: [mean]
+entities:
+  - nuclear_whatif:se3_actual
+  - nuclear_whatif:se3_s1
+  - nuclear_whatif:se3_s3
+```
+
+See [docs/dashboards.md](docs/dashboards.md) for more examples, including today's curve with
+the `today` attribute.
+
+## How it works (short version)
+
+1. Today's actual day-ahead prices and cross-border flows are fetched from the Nord Pool data
+   portal.
+2. Four weeks of generation data from Energy-Charts (Fraunhofer ISE) show how flexible
+   generation in each country responds to price. From this the integration builds a supply
+   curve for each zone, calibrated so that it reproduces today's actual prices.
+3. The missing reactors are added and the coupled market is cleared again, with
+   transmission limits between zones, using SciPy's HiGHS solver.
+
+Full details and limitations: [docs/methodology.md](docs/methodology.md).
+
+**Limitations, in brief.** This is a short-run view. Fuel prices, hydro water values and the
+rest of the power fleet stay as they are today. The grid is a simplified approximation of
+flow-based coupling. Real bids are not public, so supply curves are estimated from recent
+behaviour.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| Sensors are *unavailable* right after setup | Normal for the first ~10 minutes. Check *Model status*. |
+| *Model status* = `error`, `last_error` mentions 429 or timeout | A data provider is busy or rate-limiting. The integration retries automatically every 15 minutes. |
+| `no day-ahead prices published` | Prices for the day aren't available yet, or the data portal is down. |
+| SciPy fails to install | You are probably on 32-bit hardware, which is not supported. |
+| Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi-seat-author/ha-nuclear-whatif/issues). |
+
+## Data sources and attribution
+
+* Day-ahead prices and flows: **Nord Pool data portal**.
+* Generation, installed capacity, forecasts, and prices for CZ/SK: **[Energy-Charts](https://energy-charts.info), Fraunhofer ISE**. Some series are licensed CC BY 4.0, from *Bundesnetzagentur | SMARD.de*.
+
+Your Home Assistant fetches the data directly. This repository contains no market data. You
+are responsible for using the data in line with the providers' terms. See
+[DISCLAIMER.md](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility).
+
+## Privacy
+
+There is no telemetry and no data is sent to the maintainers. Your Home Assistant only talks to
+the two data providers. See [PRIVACY.md](PRIVACY.md).
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a
+security problem, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE), see also [NOTICE](NOTICE). The software is provided **"as is", without
+warranty of any kind**. See [DISCLAIMER.md](DISCLAIMER.md).

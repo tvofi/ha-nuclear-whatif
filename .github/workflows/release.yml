@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Attach integration zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches manifest version
+        run: |
+          v=$(python3 -c "import json;print(json.load(open('custom_components/nuclear_whatif/manifest.json'))['version'])")
+          tag="${GITHUB_REF_NAME#v}"
+          [ "$v" = "$tag" ] || { echo "::error::tag $GITHUB_REF_NAME != manifest version $v"; exit 1; }
+      - name: Build zip
+        run: |
+          cd custom_components/nuclear_whatif
+          zip -r ../../nuclear_whatif.zip . -x '__pycache__/*'
+          cd ../..
+          cp LICENSE NOTICE DISCLAIMER.md /tmp/ && zip -j nuclear_whatif.zip /tmp/LICENSE /tmp/NOTICE /tmp/DISCLAIMER.md
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" nuclear_whatif.zip --clobber

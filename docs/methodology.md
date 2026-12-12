@@ -1,0 +1,126 @@
+# Methodology
+
+This page explains how *Nuclear What-If Prices* turns public market data into counterfactual
+prices, and what that does and does not tell you.
+
+## 1. Base case: the actual market
+
+Each delivery day starts from the actual result of the day-ahead auction:
+
+* **Prices** for every modelled zone, per market time unit (15 minutes since October 2025).
+* **Day-ahead commercial flows** on every border. From these the model derives each zone's
+  net position (export minus import).
+
+Modelled zones: SE1–SE4, NO1–NO5, FI, DK1, DK2, EE, LV, LT, DE-LU, PL and NL, plus the
+coupled neighbours FR, BE, AT, CZ and SK. Flows to markets outside the coupling (Great Britain,
+Switzerland) are held at today's values.
+
+## 2. Supply curves estimated from recent behaviour
+
+Real bids are not public. For each country the model therefore looks at the last 28 days of
+15-minute data:
+
+* the output of the **price-responsive** fleet: reservoir hydro, pumped storage, batteries,
+  gas, coal, lignite, oil, oil shale and peat, plus French nuclear, which follows load;
+* the zone price at the same time.
+
+Because demand barely reacts to price in the short run, swings in load and wind trace out the
+supply curve. Observations are grouped into 24 price bins and a non-decreasing curve is fitted
+(isotonic regression). The curve is extended to the minimum and maximum observed output.
+
+Countries with several zones (Sweden, Norway, Denmark) have their curve split over the zones in
+proportion to where the flexible capacity is located.
+
+## 3. Net supply curve per zone, anchored to today
+
+For each zone and MTU the model builds a net supply curve:
+
+```
+NS(p) = share × Q_flex(p) + demand response(p) − wind/solar curtailment(p) + c
+```
+
+* Demand response is a small linear term: 3 % of typical load per 100 €/MWh, plus 1 % generic
+  flexibility.
+* Curtailment removes wind and solar output at negative prices.
+* The constant **c** is chosen so that `NS(actual price) = actual net position`. The curve then
+  passes exactly through today's market result. Its shape comes from step 2.
+
+## 4. Grid
+
+Borders are modelled as transport links (ATC). There are two modes:
+
+* **Today's congestion** (default): if today's prices differ across a border, the border was
+  congested, so its limit in that direction is today's flow. This approximates the flow-based
+  market coupling used in the Nordics since 2024, where the same network elements tend to stay
+  binding. Flows that ran against the price difference (flow-based "non-intuitive" flows) are
+  held fixed.
+* **Typical NTC**: published typical capacities on every border. The grid is looser, so extra
+  power spreads further.
+
+Together the two modes give a range for the result.
+
+## 5. Scenarios and clearing
+
+The added reactors enter as must-run blocks bidding 5 €/MWh, multiplied by the availability
+setting. For each MTU the model solves a linear programme with SciPy's HiGHS solver: it
+minimises the cost of serving the net supply curves subject to the border limits. The zone
+prices are the dual values of the zone balance constraints.
+
+**Delta method:** the reported scenario price is
+
+```
+actual price + (model price in scenario − model price in base case)
+```
+
+so that any remaining calibration error cancels. The base case usually reproduces actual prices
+to within about €0.5/MWh. The *Model status* sensor and diagnostics report the calibration
+error.
+
+History days are computed at hourly resolution to save CPU. Today and tomorrow use the native
+15-minute resolution.
+
+### "No Energiewende" variants (S2-full, S3-full)
+
+On top of S2/S3, Germany's wind and solar output for the day is scaled down to 2010 installed
+capacity, using the day-ahead forecast and installed capacity from Energy-Charts. The coal
+capacity retired since 2010 is added back at 85 % availability. It bids between 55 % and 95 % of
+the recent median German price.
+
+## 6. Reactors
+
+| Reactor | Zone | Net MW | Closed |
+|---|---|---|---|
+| Oskarshamn 1 | SE3 | 473 | 2017 |
+| Oskarshamn 2 | SE3 | 638 | 2015/2016 |
+| Ringhals 2 | SE3 | 904 | 2019 |
+| Ringhals 1 | SE3 | 881 | 2020 |
+| Barsebäck 1 | SE4 | 600 | 1999 |
+| Barsebäck 2 | SE4 | 600 | 2005 |
+| German fleet of 2010 (17 units) | DE-LU | 20,496 | 2011–2023 |
+
+The figures are approximate public values. See `engine/const.py`.
+
+## 7. Validation
+
+The engine was cross-checked against an independent implementation that uses the
+[PyPSA](https://pypsa.org) power-system library with the same method. For 12 December 2026,
+daily averages agreed to within about €1/MWh in all 18 zones and 5 scenarios. The automated
+tests in `tests/` run on synthetic data and check calibration, monotonicity (adding supply never
+raises prices) and the integration's behaviour.
+
+## 8. Limitations: read before quoting a number
+
+* **Short run only.** Fuel and CO₂ prices, hydro water values, interconnector build-out and the
+  rest of the fleet stay as they are today. Decades of extra nuclear would have changed all of
+  these.
+* **Hydro behaviour.** Nordic hydro producers would bid differently if nuclear output were
+  higher (water values). The empirical curves capture only recent behaviour.
+* **Grid.** The transport model approximates flow-based coupling. The two border modes bracket
+  the effect, but neither is exact.
+* **Unobserved ranges.** Large scenario shifts can push a zone into price ranges outside the
+  last four weeks. The curves are then extrapolated.
+* **Data quality.** Inputs can be revised or missing. Where Energy-Charts has no generation data
+  (currently Denmark), a parametric curve is used and noted in diagnostics.
+
+The model is meant to give an order-of-magnitude feel for the question, not an authoritative
+answer.

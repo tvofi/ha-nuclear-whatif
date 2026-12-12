@@ -1,0 +1,5 @@
+{
+  "name": "Nuclear What-If Prices",
+  "country": ["SE", "NO", "FI", "DK", "EE", "LV", "LT", "DE", "PL", "NL"],
+  "homeassistant": "2026.11.0"
+}

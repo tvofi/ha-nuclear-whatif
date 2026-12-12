@@ -1,0 +1,13 @@
+name: Feature request
+description: Suggest an improvement or a new scenario
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like, and why? }
+    validations: { required: true }
+  - type: textarea
+    id: sources
+    attributes:
+      label: Data sources or references
+      description: For model changes, link public sources for the figures you suggest.

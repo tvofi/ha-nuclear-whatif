@@ -1,0 +1,8 @@
+{
+  "entity": {
+    "sensor": {
+      "price": { "default": "mdi:cash-clock" },
+      "status": { "default": "mdi:atom" }
+    }
+  }
+}

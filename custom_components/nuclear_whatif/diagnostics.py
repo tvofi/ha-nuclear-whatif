@@ -1,0 +1,37 @@
+"""Diagnostics. Contains settings and model metadata only, never provider data."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+from . import WhatIfConfigEntry
+from .const import VERSION
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: WhatIfConfigEntry
+) -> dict[str, Any]:
+    c = entry.runtime_data
+    days = {
+        k: {
+            "resolution": v.get("resolution"),
+            "skipped": v.get("skipped"),
+            "calibration_error_max": max((v.get("calibration_error") or {0: None}).values()),
+            "curves": v.get("curves"),
+            "notes": v.get("notes"),
+            "computed_at": v.get("computed_at"),
+        }
+        for k, v in sorted(c.results.items())
+    }
+    return {
+        "version": VERSION,
+        "options": dict(entry.options),
+        "status": c.status,
+        "status_detail": c.status_detail,
+        "last_error": c.last_error,
+        "requests_made_since_start": c.client.requests_made,
+        "cached_days": {k: len(v) for k, v in c.cache.items() if isinstance(v, dict)},
+        "days": days,
+    }

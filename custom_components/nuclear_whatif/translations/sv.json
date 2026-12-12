@@ -1,0 +1,115 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Redan konfigurerad. Ändra inställningarna via integrationens alternativ."
+    },
+    "error": {
+      "must_accept": "Du måste godta villkoren för att fortsätta.",
+      "no_zones": "Välj minst ett elområde.",
+      "no_scenarios": "Välj minst ett scenario."
+    },
+    "step": {
+      "user": {
+        "title": "Kärnkraft – tänk om-priser",
+        "description": "Beräknar **hypotetiska** spotpriser, alltså vad de *kanske* hade blivit med mer kärnkraft i Sverige och Tyskland. Resultaten är modelluppskattningar. De är **inte** verkliga, prognostiserade eller officiella priser och kan vara fel.\n\nDin Home Assistant hämtar indata direkt från Nord Pools dataportal och Energy-Charts (Fraunhofer ISE). Leverantörernas villkor tillåter bara privat, intern användning. Detta oberoende projekt är inte knutet till eller godkänt av dem och tillhandahålls utan några garantier. Se [ansvarsfriskrivningen](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "data": {
+          "zones": "Elområden",
+          "scenarios": "Scenarier",
+          "history_days": "Historik att beräkna (dagar)",
+          "border_mode": "Antagande om överföringskapacitet",
+          "availability": "Reaktortillgänglighet",
+          "accept_terms": "Jag förstår att värdena är hypotetiska, att jag bara använder dem privat och icke-kommersiellt och att jag godtar ansvarsfriskrivningen och datakällornas villkor."
+        },
+        "data_description": {
+          "zones": "En prissensor skapas för varje elområde och serie.",
+          "scenarios": "Kontrafaktiska scenarier som beräknas. Det faktiska priset visas alltid som jämförelse.",
+          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att respektera datakällornas begränsningar; 30 dagar tar ungefär 1–2 timmar första gången.",
+          "border_mode": "'Dagens flaskhalsar' låser dagens överbelastade gränser till dagens flöde (standard). 'Typisk NTC' låter kraften spridas friare. Tillsammans ger de ett intervall.",
+          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_zones": "Välj minst ett elområde.",
+      "no_scenarios": "Välj minst ett scenario."
+    },
+    "step": {
+      "init": {
+        "title": "Inställningar",
+        "description": "Ändrade scenarier, gränsantagande eller tillgänglighet räknar om historiken i bakgrunden. Redan hämtad data återanvänds och hämtas inte igen.",
+        "data": {
+          "zones": "Elområden",
+          "scenarios": "Scenarier",
+          "history_days": "Historik att beräkna (dagar)",
+          "border_mode": "Antagande om överföringskapacitet",
+          "availability": "Reaktortillgänglighet"
+        },
+        "data_description": {
+          "zones": "En prissensor skapas för varje elområde och serie.",
+          "scenarios": "Kontrafaktiska scenarier som beräknas. Det faktiska priset visas alltid som jämförelse.",
+          "history_days": "Tidigare dagar som fylls i långtidsstatistiken (0–60). Hämtas långsamt i bakgrunden för att respektera datakällornas begränsningar; 30 dagar tar ungefär 1–2 timmar första gången.",
+          "border_mode": "'Dagens flaskhalsar' låser dagens överbelastade gränser till dagens flöde (standard). 'Typisk NTC' låter kraften spridas friare. Tillsammans ger de ett intervall.",
+          "availability": "Andel av den tillagda reaktorkapaciteten som antas vara i drift."
+        }
+      }
+    }
+  },
+  "selector": {
+    "zone": {
+      "options": {
+        "SE1": "SE1 – Luleå",
+        "SE2": "SE2 – Sundsvall",
+        "SE3": "SE3 – Stockholm",
+        "SE4": "SE4 – Malmö",
+        "NO1": "NO1 – Oslo",
+        "NO2": "NO2 – Kristiansand",
+        "NO3": "NO3 – Trondheim",
+        "NO4": "NO4 – Tromsø",
+        "NO5": "NO5 – Bergen",
+        "FI": "FI – Finland",
+        "DK1": "DK1 – Västra Danmark",
+        "DK2": "DK2 – Östra Danmark",
+        "EE": "EE – Estland",
+        "LV": "LV – Lettland",
+        "LT": "LT – Litauen",
+        "GER": "DE-LU – Tyskland/Luxemburg",
+        "PL": "PL – Polen",
+        "NL": "NL – Nederländerna"
+      }
+    },
+    "scenario": {
+      "options": {
+        "s1": "S1 – Sverige behåller Ringhals 1–2 och Oskarshamn 1–2",
+        "s2": "S2 – S1 + Tyskland behåller sin kärnkraft från 2010",
+        "s3": "S3 – S2 + Barsebäck 1–2",
+        "s2_full": "S2-full – S1 + Tyskland utan Energiewende (vind/sol som 2010, kolkraft kvar)",
+        "s3_full": "S3-full – S2-full + Barsebäck 1–2"
+      }
+    },
+    "border_mode": {
+      "options": {
+        "today": "Dagens flaskhalsar (standard)",
+        "ntc": "Typisk NTC (friare nät)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "{zone} {series} pris"
+      },
+      "status": {
+        "name": "Modellstatus",
+        "state": {
+          "starting": "Startar",
+          "calculating": "Beräknar",
+          "backfilling": "Beräknar historik",
+          "ready": "Klar",
+          "error": "Fel"
+        }
+      }
+    }
+  }
+}

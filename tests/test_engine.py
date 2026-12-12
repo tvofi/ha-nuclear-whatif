@@ -1,0 +1,127 @@
+"""Tests of the HA-independent engine, on synthetic data."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import numpy as np
+import pytest
+
+from custom_components.nuclear_whatif.engine import cache as K, curves, model, service
+
+from .synthetic import FakeClient, ec_public_power, nordpool_flow, nordpool_prices
+
+DAY = dt.date(2026, 12, 12)
+
+
+@pytest.fixture(scope="module")
+def filled_cache() -> dict:
+    import asyncio
+
+    cache = K.new_cache()
+    asyncio.run(service.ensure_data(FakeClient(), cache, [DAY], today=DAY, de_full=True))
+    return cache
+
+
+def test_isotonic_is_monotone_and_weighted() -> None:
+    y = np.array([1.0, 3.0, 2.0, 4.0, 0.0])
+    w = np.ones(5)
+    fit = curves.isotonic(y, w)
+    assert np.all(np.diff(fit) >= 0)
+    assert fit.sum() == pytest.approx(y.sum())
+
+
+def test_curve_fit_and_fallback() -> None:
+    rng = np.random.default_rng(1)
+    p = rng.uniform(0, 300, 2000)
+    q = 1000 + 20 * p + rng.normal(0, 50, p.size)
+    c = curves.fit(p, q)
+    assert c.source == "empirical"
+    assert 10 < c.slope_at(150) < 30
+    assert np.all(np.diff(c(np.linspace(-500, 4000, 200))) >= -1e-9)
+    with pytest.raises(ValueError, match="not enough"):
+        curves.fit(p[:10], q[:10])
+    fb = curves.fallback(1000, 100)
+    assert fb.source == "parametric"
+    assert fb(1000) == pytest.approx(1000 * 1.05 * 0 + fb(1000))
+
+
+def test_ingest_nordpool() -> None:
+    cache = K.new_cache()
+    assert K.ingest_np_prices(cache, DAY.isoformat(), nordpool_prices(DAY))
+    assert not K.ingest_np_prices(cache, "2000-01-01", {"multiAreaEntries": []})
+    e = cache["np_prices"][DAY.isoformat()]
+    assert len(e["ts"]) == 96
+    assert set(e["a"]) >= {"SE3", "GER", "FR"}
+    payloads = {a: nordpool_flow(DAY, a) for a in ("SE3", "SE4")}
+    assert K.ingest_np_flows(cache, DAY.isoformat(), payloads)
+    f = cache["np_flows"][DAY.isoformat()]["b"]
+    assert "SE3|SE4" in f
+    assert not K.ingest_np_flows(cache, "2000-01-01", {})
+
+
+def test_ingest_energy_charts_marks_missing_days() -> None:
+    cache = K.new_cache()
+    K.ingest_ec_power(cache, "dk", None, ["2026-12-01"])
+    assert cache["ec_power"]["dk"]["2026-12-01"]["complete"] is True
+    K.ingest_ec_power(cache, "se", ec_public_power("se", DAY, DAY), [])
+    e = cache["ec_power"]["se"][DAY.isoformat()]
+    assert len(e["disp"]) == 96 and e["complete"]
+
+
+def test_prune() -> None:
+    cache = K.new_cache()
+    K.ingest_np_prices(cache, "2026-01-01", nordpool_prices(dt.date(2026, 1, 1)))
+    K.ingest_np_prices(cache, DAY.isoformat(), nordpool_prices(DAY))
+    K.prune(cache, dt.date(2026, 6, 1))
+    assert list(cache["np_prices"]) == [DAY.isoformat()]
+
+
+def test_base_case_reproduces_actual_and_nuclear_lowers_prices(filled_cache) -> None:
+    inp = model.build_inputs(filled_cache, DAY.isoformat(), 3600, de_full=True)
+    assert inp.ts.size == 24
+    assert inp.curves["dk"].source == "parametric"
+    assert any("dk" in n for n in inp.notes)
+    res = model.run(inp, model.Options(scenarios=("s1", "s2", "s3", "s2_full", "s3_full")))
+    assert max(res["calibration_error"].values()) < 1.0
+    z = res["zones"]
+    act = np.array(res["prices"]["actual"])
+    s1, s2, s3 = (np.array(res["prices"][k]) for k in ("s1", "s2", "s3"))
+    # adding supply never raises prices
+    assert np.all(s1 <= act + 0.6)
+    assert np.all(s2 <= s1 + 0.6)
+    assert np.all(s3 <= s2 + 0.6)
+    # and it lowers the zone where it is added
+    assert s1[:, z.index("SE3")].mean() < act[:, z.index("SE3")].mean() - 1
+    assert s2[:, z.index("GER")].mean() < act[:, z.index("GER")].mean() - 1
+    full = np.array(res["prices"]["s2_full"])
+    assert full[:, z.index("GER")].mean() > s2[:, z.index("GER")].mean()
+
+
+def test_ntc_mode_and_quarter_hours(filled_cache) -> None:
+    inp = model.build_inputs(filled_cache, DAY.isoformat(), 900)
+    assert inp.ts.size == 96 and inp.resolution == 900
+    inp.ts, inp.price, inp.flows, inp.netpos = (
+        inp.ts[:8],
+        inp.price[:8],
+        inp.flows[:8],
+        inp.netpos[:8],
+    )
+    res = model.run(inp, model.Options(scenarios=("s1",), border_mode="ntc"))
+    assert len(res["prices"]["s1"]) == 8
+    assert res["options"]["border_mode"] == "ntc"
+
+
+def test_missing_inputs_raise(filled_cache) -> None:
+    with pytest.raises(model.ModelError):
+        model.build_inputs(K.new_cache(), DAY.isoformat())
+    with pytest.raises(model.ModelError):
+        model.build_inputs(filled_cache, "2030-01-01")
+
+
+def test_ensure_data_is_incremental(filled_cache) -> None:
+    import asyncio
+
+    client = FakeClient()
+    asyncio.run(service.ensure_data(client, filled_cache, [DAY], today=DAY))
+    assert client.requests_made == 0

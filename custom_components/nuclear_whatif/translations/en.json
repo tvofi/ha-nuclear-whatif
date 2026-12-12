@@ -1,0 +1,115 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Already configured. Use the integration's options to change the settings."
+    },
+    "error": {
+      "must_accept": "You must accept the terms to continue.",
+      "no_zones": "Select at least one bidding zone.",
+      "no_scenarios": "Select at least one scenario."
+    },
+    "step": {
+      "user": {
+        "title": "Nuclear What-If Prices",
+        "description": "Calculates **hypothetical** day-ahead prices for what they *might* have been with more nuclear capacity in Sweden and Germany. The results are model estimates. They are **not** real, forecast or official prices, and can be wrong.\n\nYour Home Assistant fetches the input data directly from the Nord Pool data portal and Energy-Charts (Fraunhofer ISE). Those providers' terms allow private, internal use only. This independent project is not affiliated with or endorsed by them, and it is provided without any warranty. See the [disclaimer](https://github.com/tvofi-seat-author/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "data": {
+          "zones": "Bidding zones",
+          "scenarios": "Scenarios",
+          "history_days": "History to calculate (days)",
+          "border_mode": "Cross-border capacity assumption",
+          "availability": "Reactor availability",
+          "accept_terms": "I understand that the values are hypothetical, that I will use them for private, non-commercial purposes only, and that I accept the disclaimer and the data providers' terms."
+        },
+        "data_description": {
+          "zones": "A price sensor is created for each zone and series.",
+          "scenarios": "Counterfactual scenarios to calculate. The actual price is always included for comparison.",
+          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to respect the data providers' rate limits; 30 days take roughly 1–2 hours the first time.",
+          "border_mode": "'Today's congestion' keeps today's congested borders at today's flow (default). 'Typical NTC' lets power spread more freely. Together they give a range.",
+          "availability": "Share of the added reactor capacity assumed to be running."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "no_zones": "Select at least one bidding zone.",
+      "no_scenarios": "Select at least one scenario."
+    },
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Changing scenarios, border assumption or availability recalculates history in the background. Downloaded data is reused, so this does not fetch it again.",
+        "data": {
+          "zones": "Bidding zones",
+          "scenarios": "Scenarios",
+          "history_days": "History to calculate (days)",
+          "border_mode": "Cross-border capacity assumption",
+          "availability": "Reactor availability"
+        },
+        "data_description": {
+          "zones": "A price sensor is created for each zone and series.",
+          "scenarios": "Counterfactual scenarios to calculate. The actual price is always included for comparison.",
+          "history_days": "Past days to backfill into long-term statistics (0–60). Fetched slowly in the background to respect the data providers' rate limits; 30 days take roughly 1–2 hours the first time.",
+          "border_mode": "'Today's congestion' keeps today's congested borders at today's flow (default). 'Typical NTC' lets power spread more freely. Together they give a range.",
+          "availability": "Share of the added reactor capacity assumed to be running."
+        }
+      }
+    }
+  },
+  "selector": {
+    "zone": {
+      "options": {
+        "SE1": "SE1 – Luleå",
+        "SE2": "SE2 – Sundsvall",
+        "SE3": "SE3 – Stockholm",
+        "SE4": "SE4 – Malmö",
+        "NO1": "NO1 – Oslo",
+        "NO2": "NO2 – Kristiansand",
+        "NO3": "NO3 – Trondheim",
+        "NO4": "NO4 – Tromsø",
+        "NO5": "NO5 – Bergen",
+        "FI": "FI – Finland",
+        "DK1": "DK1 – West Denmark",
+        "DK2": "DK2 – East Denmark",
+        "EE": "EE – Estonia",
+        "LV": "LV – Latvia",
+        "LT": "LT – Lithuania",
+        "GER": "DE-LU – Germany/Luxembourg",
+        "PL": "PL – Poland",
+        "NL": "NL – Netherlands"
+      }
+    },
+    "scenario": {
+      "options": {
+        "s1": "S1 – Sweden keeps Ringhals 1–2 and Oskarshamn 1–2",
+        "s2": "S2 – S1 + Germany keeps its 2010 nuclear fleet",
+        "s3": "S3 – S2 + Barsebäck 1–2",
+        "s2_full": "S2-full – S1 + Germany without the Energiewende (2010 wind/solar, coal kept)",
+        "s3_full": "S3-full – S2-full + Barsebäck 1–2"
+      }
+    },
+    "border_mode": {
+      "options": {
+        "today": "Today's congestion (default)",
+        "ntc": "Typical NTC (looser grid)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "{zone} {series} price"
+      },
+      "status": {
+        "name": "Model status",
+        "state": {
+          "starting": "Starting",
+          "calculating": "Calculating",
+          "backfilling": "Calculating history",
+          "ready": "Ready",
+          "error": "Error"
+        }
+      }
+    }
+  }
+}

@@ -31,7 +31,8 @@ const SCENARIO_LABEL = {
 const PRICE_STOPS = ["#2b6cb0", "#1fa2c9", "#2bc3a4", "#9fd356", "#f6d33c", "#f59e2a", "#e4572e", "#b5179e"];
 const DELTA_NEG = ["#0f766e", "#14b8a6", "#99e4d9"];
 const DELTA_POS = ["#fbc4a5", "#f97350", "#c2261b"];
-const DELTA_ZERO = "#c9ced6";
+const DELTA_ZERO_LIGHT = "#c9ced6";
+const DELTA_ZERO_DARK = "#4b5361";
 
 const UNITS = {
   eur_mwh: { label: "€/MWh", factor: 1, digits: 1 },
@@ -129,9 +130,9 @@ class NuclearWhatIfMapCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "show_flows", selector: { boolean: {} } },
-            { name: "animate", selector: { boolean: {} } },
-            { name: "show_neighbours", selector: { boolean: {} } },
+            { name: "hide_flows", selector: { boolean: {} } },
+            { name: "no_animation", selector: { boolean: {} } },
+            { name: "hide_neighbours", selector: { boolean: {} } },
           ],
         },
       ],
@@ -142,9 +143,9 @@ class NuclearWhatIfMapCard extends HTMLElement {
           mode: "Initial view",
           zone: "Highlighted zone (e.g. SE3)",
           unit: "Unit",
-          show_flows: "Show power flows",
-          animate: "Animate flows",
-          show_neighbours: "Show coupled neighbours",
+          hide_flows: "Hide power flows",
+          no_animation: "Don't animate flows",
+          hide_neighbours: "Hide coupled neighbours",
         })[s.name],
     };
   }
@@ -157,9 +158,6 @@ class NuclearWhatIfMapCard extends HTMLElement {
     const prev = this._config;
     this._config = {
       title: "Nordic prices · what if?",
-      show_flows: true,
-      animate: true,
-      show_neighbours: true,
       unit: "eur_mwh",
       ...config,
     };
@@ -223,7 +221,7 @@ class NuclearWhatIfMapCard extends HTMLElement {
   }
 
   _setData(data) {
-    const prevDay = this._data && this._data.day;
+    const prevDay = this._data && this._data.available ? this._data.day : null;
     this._data = data;
     const keys = (data.series || []).map((s) => s.key);
     if (!this._series || !keys.includes(this._series)) {
@@ -235,7 +233,8 @@ class NuclearWhatIfMapCard extends HTMLElement {
         this._zone = (data.configured_zones || []).find((z) => zones.includes(z)) || "SE3";
       }
       this._computeScales();
-      if (this._follow || prevDay !== data.day) this._idx = this._nowIndex();
+      // follow "now" on today; on other days keep the time of day the user was looking at
+      if (this._follow || (!prevDay && prevDay !== data.day)) this._idx = this._nowIndex();
       this._idx = Math.min(this._idx, data.ts.length - 1);
     }
     this._render();
@@ -662,8 +661,9 @@ class NuclearWhatIfMapCard extends HTMLElement {
     const d = this._data;
     e.title.textContent = this._config.title || "";
     e.title.hidden = !this._config.title;
-    this._outerG.style.display = this._config.show_neighbours ? "" : "none";
-    for (const t of Object.values(this._outerLabels)) t.style.display = this._config.show_neighbours ? "" : "none";
+    const neighbours = this._config.hide_neighbours ? "none" : "";
+    this._outerG.style.display = neighbours;
+    for (const t of Object.values(this._outerLabels)) t.style.display = neighbours;
 
     if (!d) {
       this._showOverlay(this._error ? `Could not load data: ${esc(this._error)}` : "Loading…");
@@ -751,8 +751,14 @@ class NuclearWhatIfMapCard extends HTMLElement {
     return zi >= 0 && rows ? rows[t][zi] : undefined;
   }
 
+  get _zero() {
+    const dark = this._hass && this._hass.themes && this._hass.themes.darkMode;
+    return dark ? DELTA_ZERO_DARK : DELTA_ZERO_LIGHT;
+  }
+
   _color(v, act) {
     const s = this._scale;
+    const DELTA_ZERO = this._zero;
     if (this._mode === "delta") {
       const dv = v - act;
       const t = Math.min(1, Math.abs(dv) / s.maxDelta);
@@ -799,15 +805,15 @@ class NuclearWhatIfMapCard extends HTMLElement {
 
   _updateFlows(series, t, delta) {
     const d = this._data;
-    const show = this._config.show_flows && d.flows && d.flows[series];
-    const animate = this._config.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const show = !this._config.hide_flows && d.flows && d.flows[series];
+    const animate = !this._config.no_animation && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!this._flowEls) return;
     const rows = show ? d.flows[series][t] : null;
     const act = show && d.flows.actual ? d.flows.actual[t] : null;
     const maxW = delta ? this._scale.maxDFlow : this._scale.maxFlow;
     this._flowEls.forEach((f, j) => {
       if (!f) return;
-      if (!show || (!this._config.show_neighbours && (!d.zones.includes(f.a) || !d.zones.includes(f.b)))) {
+      if (!show || (this._config.hide_neighbours && (!d.zones.includes(f.a) || !d.zones.includes(f.b)))) {
         f.g.style.display = "none";
         return;
       }
@@ -907,7 +913,7 @@ class NuclearWhatIfMapCard extends HTMLElement {
     const ticks = lg.querySelector(".ticks");
     const u = this._unit;
     if (this._mode === "delta") {
-      const neg = [DELTA_NEG[0], DELTA_NEG[1], DELTA_NEG[2], DELTA_ZERO, ...DELTA_POS];
+      const neg = [DELTA_NEG[0], DELTA_NEG[1], DELTA_NEG[2], this._zero, ...DELTA_POS];
       bar.style.background = `linear-gradient(90deg, ${neg.join(",")})`;
       const m = s.maxDelta;
       ticks.innerHTML = `<span>${this._fmtPrice(-m)}</span><span>0</span><span>${this._fmtPrice(m, true)}</span>`;
@@ -1046,7 +1052,7 @@ header { display: flex; align-items: flex-start; justify-content: space-between;
 .titles { min-width: 0; }
 .subtitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 4px; color: var(--secondary-text-color); font-size: .8rem; line-height: 1.3; }
 .badge { flex: none; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px;
-  color: #b45309; background: color-mix(in srgb, #f59e0b 18%, transparent); }
+  color: color-mix(in srgb, #d97706 80%, var(--primary-text-color)); background: color-mix(in srgb, #f59e0b 18%, transparent); }
 .daynav { display: flex; align-items: center; gap: 2px; flex: none; font-size: .85rem; font-weight: 600; color: var(--primary-text-color); }
 .dayname { min-width: 84px; text-align: center; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }

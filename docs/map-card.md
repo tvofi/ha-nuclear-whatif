@@ -57,9 +57,9 @@ All options can be set in the card editor.
 | `mode` | `price` | `price` or `delta` (change vs. actual). |
 | `zone` | first zone in the integration's settings | Zone shown in the side panel, e.g. `SE4`. |
 | `unit` | `eur_mwh` | `eur_mwh` (€/MWh) or `cent_kwh` (euro cent per kWh). |
-| `show_flows` | `true` | Show power flows. |
-| `animate` | `true` | Animate the flows. Animation is also off when the device asks for reduced motion. |
-| `show_neighbours` | `true` | Show France, Belgium, Austria, Czechia and Slovakia and their borders. |
+| `hide_flows` | `false` | Hide the power flows. |
+| `no_animation` | `false` | Don't animate the flows. Animation is also off when the device asks for reduced motion. |
+| `hide_neighbours` | `false` | Hide France, Belgium, Austria, Czechia and Slovakia and their borders. |
 | `price_min`, `price_max` | from the day's data | Fix the colour scale, in €/MWh. YAML only. |
 
 Example:

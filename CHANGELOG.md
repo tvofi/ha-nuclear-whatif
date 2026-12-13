@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 - Scenario **S4** (optional): S3 without the cross-border cables built after 2010 (NordBalt, LitPol Link, NordLink, COBRAcable, ALEGrO, and the newer parts of Fenno-Skan, Estlink, Skagerrak and the Kriegers Flak link). See [docs/methodology.md](docs/methodology.md#s4-no-cables-built-after-2010).
 - [docs/heat-pump-optimizer.md](docs/heat-pump-optimizer.md): the planned *Scenario savings* column in Heat Pump Cost Optimizer (not released yet), and two ways to estimate scenario savings with it today: repricing the energy actually used, or a shadow entry that controls nothing.

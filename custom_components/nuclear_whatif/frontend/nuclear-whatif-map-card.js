@@ -8,7 +8,7 @@
  */
 import { GEOMETRY } from "./map-geometry.js";
 
-const CARD_VERSION = "0.2.1";
+const CARD_VERSION = "0.3.0";
 const TAG = "nuclear-whatif-map-card";
 const REFRESH_MS = 5 * 60 * 1000;
 const NOW_TICK_MS = 30 * 1000;

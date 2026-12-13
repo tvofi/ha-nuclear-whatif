@@ -102,7 +102,7 @@ If the card picker doesn't list the card, or a dashboard says
    Debugging → Reset frontend cache*, or pull down to refresh.
 4. **Check that the card is served.** Open
    `http://<your-home-assistant>:8123/nuclear_whatif_frontend/<version>/nuclear-whatif-map-card.js`
-   (for example `.../0.2.1/...`). If you get a 404, the integration is not loaded or not
+   (for example `.../0.3.0/...`). If you get a 404, the integration is not loaded or not
    updated: look under **Settings → System → Logs** for `nuclear_whatif`. At startup the
    integration logs *Map card (custom:nuclear-whatif-map-card) loaded from …*, and its
    diagnostics show the URL as `map_card_url`.

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+### Added
+- Map card: on wide cards, a ranked list of all zones (by price, or by change in the *Δ vs actual* view) fills the space under the panel. Select a row to show that zone.
+- Screenshots of the map card in the README and docs (synthetic example data).
+
+### Fixed
+- Map card: better contrast for the price-change chips in dark themes.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

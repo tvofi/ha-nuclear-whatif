@@ -4,6 +4,10 @@ The integration includes a dashboard card that shows the price of every bidding 
 power flow on every border, on a map of the Nord Pool area. You can switch between the actual
 market and each scenario you calculate, and step through the day.
 
+![The map card showing scenario S2 with prices, flows, the zone panel and the zone ranking](images/map-card-light.png)
+
+*Screenshots use synthetic example data, not real prices.*
+
 > [!IMPORTANT]
 > Scenario prices and flows are **hypothetical model estimates**, not real or forecast
 > values. See the [disclaimer](../DISCLAIMER.md).
@@ -38,6 +42,8 @@ If the card is not found right after installing or updating, reload the browser 
 * **Side panel**: price, change and daily average for the selected zone, its net import or
   export, the model's calibration error for that zone, and the day's price curve. The
   dashed line is the actual price.
+* **All zones** (wide cards): every zone ranked by price, or by change in the *Δ vs actual*
+  view, in the map's colours. Select a row to show that zone in the panel.
 * **Timeline**: drag the slider or the curve, press ▶ to play through the day, or *Now* to
   return to the current time. The arrows at the top switch between days. Past days are
   available for as many days as you calculate history for.

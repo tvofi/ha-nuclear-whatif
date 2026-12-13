@@ -8,7 +8,7 @@
  */
 import { GEOMETRY } from "./map-geometry.js";
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 const TAG = "nuclear-whatif-map-card";
 const REFRESH_MS = 5 * 60 * 1000;
 const NOW_TICK_MS = 30 * 1000;
@@ -403,6 +403,7 @@ class NuclearWhatIfMapCard extends HTMLElement {
                 <input class="slider" type="range" min="0" max="95" step="1" aria-label="Time of day">
                 <button class="now">Now</button>
               </div>
+              <div class="rank" role="list" aria-label="All zones"></div>
             </aside>
           </div>
           <footer>
@@ -437,6 +438,7 @@ class NuclearWhatIfMapCard extends HTMLElement {
       dayname: root.querySelector(".dayname"),
       computed: root.querySelector(".computed"),
       body: root.querySelector(".body"),
+      rank: root.querySelector(".rank"),
     };
     this._buildMap();
     this._bindEvents();
@@ -569,6 +571,12 @@ class NuclearWhatIfMapCard extends HTMLElement {
         this._idx = this._nowIndex();
         this._update();
       }
+    });
+    e.rank.addEventListener("click", (ev) => {
+      const row = ev.target.closest("[data-zone]");
+      if (!row) return;
+      this._zone = row.dataset.zone;
+      this._update();
     });
     e.prev.addEventListener("click", () => this._shiftDay(-1));
     e.next.addEventListener("click", () => this._shiftDay(1));
@@ -800,6 +808,7 @@ class NuclearWhatIfMapCard extends HTMLElement {
     e.slider.value = String(t);
     e.now.classList.toggle("active", this._follow && !this._day);
     this._updatePanel(series, t, delta);
+    this._updateRank(series, t, delta);
     this._updateCursor(t);
   }
 
@@ -904,6 +913,33 @@ class NuclearWhatIfMapCard extends HTMLElement {
       .map(([k, val, sub]) => `<div class="stat"><span class="k">${esc(k)}</span><span class="v">${esc(val)}</span><span class="s">${esc(sub)}</span></div>`)
       .join("");
     this._renderChart(true);
+  }
+
+  /** All zones for the current slot, cheapest (or most reduced) first. */
+  _updateRank(series, t, delta) {
+    const d = this._data;
+    const s = this._scale;
+    const rows = d.zones
+      .map((z) => {
+        const v = this._value(series, t, z);
+        const a = this._value("actual", t, z);
+        return { z, v, a, key: delta ? v - a : v };
+      })
+      .sort((x, y) => x.key - y.key);
+    const span = delta ? s.maxDelta : Math.max(1, s.hi - Math.min(0, s.lo));
+    const head = delta ? "Change vs actual" : "All zones";
+    this._els.rank.innerHTML =
+      `<div class="rhead"><span>${head}</span><span>${esc(this._unit.label)}</span></div>` +
+      rows
+        .map(({ z, v, a, key }) => {
+          const frac = Math.min(1, Math.abs(delta ? key : v - Math.min(0, s.lo)) / span);
+          const val = delta ? this._fmtPrice(key, true) : this._fmtPrice(v);
+          return `<button class="rrow${z === this._zone ? " sel" : ""}" role="listitem" data-zone="${esc(z)}">
+            <span class="rz">${esc(zoneName(z))}</span>
+            <span class="rbar"><i style="width:${(frac * 100).toFixed(1)}%;background:${this._color(v, a)}"></i></span>
+            <span class="rv">${val}</span></button>`;
+        })
+        .join("");
   }
 
   _renderLegend() {
@@ -1121,8 +1157,8 @@ button:focus-visible, .zone:focus-visible { outline: 2px solid var(--nw-accent);
 .pu { font-size: .8rem; color: var(--secondary-text-color); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: .76rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
-.chip.down { color: #0f766e; background: color-mix(in srgb, #14b8a6 18%, transparent); }
-.chip.up { color: #b91c1c; background: color-mix(in srgb, #ef4444 16%, transparent); }
+.chip.down { color: color-mix(in srgb, #0f766e 55%, var(--primary-text-color)); background: color-mix(in srgb, #14b8a6 18%, transparent); }
+.chip.up { color: color-mix(in srgb, #b91c1c 60%, var(--primary-text-color)); background: color-mix(in srgb, #ef4444 16%, transparent); }
 .chip.flat, .chip.ghost { color: var(--secondary-text-color); background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .stat { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 4.5%, transparent); min-width: 0; }
@@ -1140,6 +1176,17 @@ button:focus-visible, .zone:focus-visible { outline: 2px solid var(--nw-accent);
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .axis span:first-child { transform: none; }
 .axis span:last-child { transform: translateX(-100%); }
+.rank { display: none; flex-direction: column; gap: 1px; margin-top: 4px; }
+@container (min-width: 760px) { .rank { display: flex; } }
+.rhead { display: flex; justify-content: space-between; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 600;
+  color: var(--secondary-text-color); padding: 0 8px 4px; }
+.rrow { display: grid; grid-template-columns: 52px 1fr 64px; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; text-align: left; }
+.rrow:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+.rrow.sel { background: color-mix(in srgb, var(--nw-accent) 12%, transparent); }
+.rz { font-size: .76rem; font-weight: 700; color: var(--primary-text-color); }
+.rbar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); overflow: hidden; }
+.rbar i { display: block; height: 100%; border-radius: 4px; min-width: 3px; transition: width .4s ease, background .4s ease; }
+.rv { font-size: .78rem; font-weight: 600; text-align: right; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
 .timeline { display: flex; align-items: center; gap: 8px; }
 .timeline .play { flex: none; background: var(--nw-accent); color: var(--text-primary-color, #fff); font-size: .8rem; }
 .slider { flex: 1; min-width: 0; accent-color: var(--nw-accent); }

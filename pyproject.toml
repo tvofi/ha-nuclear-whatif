@@ -1,6 +1,6 @@
 [project]
 name = "ha-nuclear-whatif"
-version = "0.2.0"
+version = "0.2.1"
 description = "Home Assistant integration: hypothetical day-ahead prices with more nuclear in Sweden and Germany"
 license = "Apache-2.0"
 requires-python = ">=3.14.2"

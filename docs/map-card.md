@@ -60,7 +60,7 @@ All options can be set in the card editor.
 | Option | Default | Description |
 |---|---|---|
 | `title` | `Nordic prices · what if?` | Card title. Empty hides it. |
-| `scenario` | first calculated scenario | Series shown first: `actual`, `s1`, `s2`, `s3`, `s2_full` or `s3_full`. |
+| `scenario` | first calculated scenario | Series shown first: `actual`, `s1`, `s2`, `s3`, `s2_full`, `s3_full` or `s4`. |
 | `mode` | `price` | `price` or `delta` (change vs. actual). |
 | `zone` | first zone in the integration's settings | Zone shown in the side panel, e.g. `SE4`. |
 | `unit` | `eur_mwh` | `eur_mwh` (€/MWh) or `cent_kwh` (euro cent per kWh). |

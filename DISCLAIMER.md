@@ -6,7 +6,7 @@ This document is information for users. It explains what the Software does, what
 meant for, and where its data comes from. It **does not change the [license](LICENSE)** and adds
 no conditions to it: the code is licensed under the Apache License 2.0, which places no
 restrictions on how you use the code. Limits on how the *data* may be used come from the data
-providers, not from this project (see section 3). When you set up the integration, it asks you
+providers, not from this project (see section 4). When you set up the integration, it asks you
 to confirm that you have understood this.
 
 ## 1. The values are hypothetical
@@ -22,7 +22,41 @@ capacity had been available in Sweden and Germany. These are **counterfactual mo
   revised or wrong. Do not use this Software as your source of actual prices: use the market
   operator's own publication or a licensed service.
 
-## 2. Purpose: information and education. Not advice
+## 2. An experimental hobby project, built with AI
+
+The Software is an **experimental hobby project**. It is not a research product, and no
+energy-market expert has validated it.
+
+**How it was built.** Most of the code, the market model, the tests and the documentation were
+written with AI coding assistants (large language models), directed by a person. This has
+consequences you should know about:
+
+* **Plausible is not correct.** AI-written code and text can read well and still contain
+  errors: wrong formulas, wrong units, off-by-one mistakes, or inaccurate or invented figures
+  (reactor and cable capacities, commissioning years, market rules).
+* **Shared blind spots.** The tests were mostly written with the same tools, so they may miss
+  the same mistakes as the code. Passing tests show that the code does what the tests expect,
+  not that the model is right.
+* **No independent review.** No independent expert has reviewed the model, the data handling
+  or this documentation. The cross-check described in the methodology was also done with AI
+  help.
+* **Legal and licensing text.** The descriptions of the data providers' terms in this
+  repository were also written with AI help. They may be incomplete or wrong. Read the
+  providers' own terms (section 4).
+
+**Simplified models and assumptions.** The model is a coarse, short-run zonal market model
+that rests on many simplifying assumptions (see
+[docs/methodology.md](docs/methodology.md#8-limitations-read-before-quoting-a-number)). It keeps
+today's fuel prices, hydro behaviour, power fleet and grid, and changes only what each scenario
+names. In reality, history would have changed far more than that.
+
+**Experiments and entertainment.** Each counterfactual scenario ("what if the reactors had not
+closed", "what if these cables had not been built") is a hypothesis that can never be tested
+against what really happened. Its results should mainly be viewed as **experiments and/or
+entertainment**: a way to explore the question, not an answer to it. Do not quote them as
+evidence in a debate, a report or a decision.
+
+## 3. Purpose: information and education. Not advice
 
 The Software is made for **personal information and education**. Its output is **not**
 financial, investment, trading, energy-procurement, legal, regulatory or policy advice. It was
@@ -38,7 +72,7 @@ particular, it is not suitable for:
 Nobody should rely on the values. If you use them in automations or decisions anyway, you do so
 entirely at your own risk.
 
-## 3. Data sources and their terms (your responsibility)
+## 4. Data sources and their terms (your responsibility)
 
 The repository and the Software **contain no market data**. Each installation fetches data
 **directly from the providers' interfaces, on behalf of its user**. If Home Assistant's built-in
@@ -100,7 +134,7 @@ If a provider tells us that it objects to this use, we will change or withdraw t
 functionality, and we will not try to evade a block. Rights holders can reach the maintainers
 through the contact options in [SECURITY.md](SECURITY.md) or by opening an issue.
 
-## 4. No affiliation, endorsement or sponsorship
+## 5. No affiliation, endorsement or sponsorship
 
 This is an independent community project. It is **not** affiliated with, endorsed, sponsored,
 licensed or approved by:
@@ -117,7 +151,7 @@ All product names, trademarks and registered trademarks are the property of thei
 owners. They are used only to identify data sources, places and compatibility, and their use
 does not imply any endorsement. Reactor and bidding-zone names refer to public facts.
 
-## 5. No warranty, no liability
+## 6. No warranty, no liability
 
 The Software is licensed under the [Apache License 2.0](LICENSE). Sections 7 (Disclaimer of
 Warranty) and 8 (Limitation of Liability) of the license apply. This section only restates them
@@ -134,7 +168,7 @@ in plain words; where they differ, the license text prevails.
 Nothing in this document or in the license excludes or limits liability that cannot be excluded
 or limited under mandatory law, for example for intent or gross negligence.
 
-## 6. Non-commercial open-source project
+## 7. Non-commercial open-source project
 
 The Software is free and open-source software, developed by volunteers in their spare time and
 supplied **outside the course of any commercial activity**. The maintainers:
@@ -147,7 +181,7 @@ supplied **outside the course of any commercial activity**. The maintainers:
 It is not a commercial product, carries no CE marking, and comes with no commitment to support
 or security updates.
 
-## 7. Availability and changes
+## 8. Availability and changes
 
 Data providers can change, restrict or shut down their interfaces at any time, and the Software
 may stop working without notice. The maintainers have no obligation to provide support, updates,

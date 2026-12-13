@@ -17,7 +17,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const OUTER_LABEL = { CEPS: "CZ" };
 const ZONE_LABEL = { GER: "DE-LU" };
-const SCENARIO_KEYS = ["actual", "s1", "s2", "s3", "s2_full", "s3_full"];
+const SCENARIO_KEYS = ["actual", "s1", "s2", "s3", "s2_full", "s3_full", "s4"];
 const SCENARIO_LABEL = {
   actual: "Actual",
   s1: "S1",
@@ -25,6 +25,7 @@ const SCENARIO_LABEL = {
   s3: "S3",
   s2_full: "S2-full",
   s3_full: "S3-full",
+  s4: "S4",
 };
 
 // Price scale: cool (cheap) to hot (expensive). Delta scale: cheaper (teal) to dearer (red).

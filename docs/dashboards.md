@@ -3,7 +3,7 @@
 All examples use built-in cards unless stated otherwise. Replace the zone (`se3`) and series to
 match your setup. Entity IDs follow the pattern
 `sensor.nuclear_what_if_prices_<zone>_<series>_price`. Statistic IDs follow
-`nuclear_whatif:<zone>_<series>`, where `<series>` is `actual`, `s1`, `s2`, `s3`, `s2_full` or `s3_full`.
+`nuclear_whatif:<zone>_<series>`, where `<series>` is `actual`, `s1`, `s2`, `s3`, `s2_full`, `s3_full` or `s4`.
 
 ## 60-day history (daily mean)
 

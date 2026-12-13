@@ -75,6 +75,12 @@ setting. For each MTU the model solves a linear programme with SciPy's HiGHS sol
 minimises the cost of serving the net supply curves subject to the border limits. The zone
 prices are the dual values of the zone balance constraints.
 
+If a zone cannot balance within its supply curve and the border limits, which can happen when
+a scenario removes border capacity, it sheds load at 4,000 €/MWh or, with a surplus, dumps
+supply at −500 €/MWh. These are the ends of the price grid. They keep the calculation from
+failing, and a price at either bound means that the scenario pushes the model outside anything
+it can describe.
+
 **Delta method:** the reported scenario price is
 
 ```
@@ -102,6 +108,45 @@ capacity, using the day-ahead forecast and installed capacity from Energy-Charts
 capacity retired since 2010 is added back at 85 % availability. It bids between 55 % and 95 % of
 the recent median German price.
 
+### S4: no cables built after 2010
+
+S4 is S3 with the capacity of every cross-border cable commissioned after 2010 taken away. Only
+cables on modelled borders count:
+
+| Cable | Border | MW | In service |
+|---|---|---|---|
+| Fenno-Skan 2 | SE3–FI | 800 | 2011 |
+| Estlink 2 | FI–EE | 650 | 2014 |
+| Skagerrak 4 | NO2–DK1 | 700 | 2014 |
+| LitPol Link | LT–PL | 500 | 2015 |
+| NordBalt | SE4–LT | 700 | 2016 |
+| COBRAcable | DK1–NL | 700 | 2019 |
+| NordLink | NO2–DE | 1,400 | 2020 |
+| Kriegers Flak CGS | DK2–DE | 400 | 2020 |
+| ALEGrO | DE–BE | 1,000 | 2020 |
+
+On each of these borders the model scales today's limit in each direction by the share of the
+border's typical capacity that remains. NordBalt, LitPol Link, NordLink, COBRAcable and ALEGrO
+are the only links on their borders, so those borders close entirely. On the others the older
+cables stay (for example Fenno-Skan 1, Estlink 1, Skagerrak 1–3 and Kontek).
+
+Not included:
+
+* cables to Great Britain (North Sea Link, Viking Link), because Great Britain is not modelled
+  and its flows stay as they are today;
+* the Great Belt link (DK1–DK2), which entered service in 2010, not after;
+* reinforcements of AC lines and links inside a country, such as the SE3–SE4 South West Link.
+
+The figures are approximate public values, see `CABLES_SINCE_2010` in `engine/const.py`.
+
+S4 shows **today's** market without those cables. Without them, the region would also have
+built and kept other plants and lines, and traded differently. The model captures none of
+that. The Baltic states depend most on the removed cables, so their prices change most. In an
+hour where a zone cannot balance at all, its price goes to the 4,000 €/MWh bound (see above).
+That means the model has no answer for that hour, not that the price would really have been
+4,000 €/MWh. *Today's congestion* also keeps the remaining borders at today's flows where they
+were congested, so the two border modes can differ more for S4 than for the other scenarios.
+
 ## 6. Reactors
 
 | Reactor | Zone | Net MW | Closed |
@@ -127,8 +172,8 @@ raises prices) and the integration's behaviour.
 ## 8. Limitations: read before quoting a number
 
 * **Short run only.** Fuel and CO₂ prices, hydro water values, interconnector build-out and the
-  rest of the fleet stay as they are today. Decades of extra nuclear would have changed all of
-  these.
+  rest of the fleet stay as they are today. Decades of extra nuclear, or of fewer cables, would
+  have changed all of these. S4 removes cables but builds nothing in their place.
 * **Hydro behaviour.** Nordic hydro producers would bid differently if nuclear output were
   higher (water values). The empirical curves capture only recent behaviour.
 * **Grid.** The transport model approximates flow-based coupling. The two border modes bracket

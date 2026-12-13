@@ -212,3 +212,52 @@ def test_flows_follow_scenarios_and_respect_limits(filled_cache) -> None:
         return float(total.mean())
 
     assert net_export(s2) > net_export(act) + 100
+
+
+def test_remove_cables_scales_border_limits() -> None:
+    from custom_components.nuclear_whatif.engine import const as C
+
+    j = {b: i for i, b in enumerate(C.BORDER_LIST)}
+    lo = np.array([[-ba for ab, ba in C.BORDERS.values()]], float)
+    hi = np.array([[ab for ab, ba in C.BORDERS.values()]], float)
+    cut = {k: v[2] for k, v in C.CABLES_SINCE_2010.items()}
+    slo, shi = model.remove_cables(lo, hi, cut)
+    # cables that are a border's only link take it to zero
+    for border in (("SE4", "LT"), ("NO2", "GER"), ("DK1", "NL"), ("LT", "PL"), ("GER", "BE")):
+        assert slo[0, j[border]] == 0
+        assert shi[0, j[border]] == 0
+    # cables added beside older links leave the older capacity
+    assert shi[0, j[("SE3", "FI")]] == pytest.approx(400)
+    assert shi[0, j[("FI", "EE")]] == pytest.approx(366)
+    assert shi[0, j[("NO2", "DK1")]] == pytest.approx(932)
+    assert slo[0, j[("DK2", "GER")]] == pytest.approx(-600)
+    # untouched borders and the inputs stay as they were
+    assert shi[0, j[("SE4", "GER")]] == hi[0, j[("SE4", "GER")]]
+    assert hi[0, j[("SE4", "LT")]] == 700
+
+
+def test_s4_removes_new_cables(filled_cache) -> None:
+    from custom_components.nuclear_whatif.engine import const as C
+
+    inp = model.build_inputs(filled_cache, DAY.isoformat(), 3600)
+    for mode in ("today", "ntc"):
+        res = model.run(inp, model.Options(scenarios=("s3", "s4"), border_mode=mode))
+        borders = res["borders"]
+        f4 = np.array(res["flows"]["s4"])
+        for gone in ("SE4|LT", "NO2|GER", "DK1|NL", "LT|PL", "GER|BE"):
+            assert np.all(f4[:, borders.index(gone)] == 0)
+        lim = C.BORDERS[("SE3", "FI")][0] - C.CABLES_SINCE_2010[("SE3", "FI")][2]
+        assert np.all(np.abs(f4[:, borders.index("SE3|FI")]) <= lim + 1)
+        assert np.all(np.isfinite(np.array(res["prices"]["s4"])))
+
+
+def test_clearing_sheds_instead_of_failing(filled_cache) -> None:
+    inp = model.build_inputs(filled_cache, DAY.isoformat(), 3600)
+    zero = np.zeros((inp.ts.size, len(model.C.BORDER_LIST)))
+    # every zone isolated; SE3 has a huge surplus and Germany a huge deficit
+    shift = {"SE3": 1e6, "GER": -1e6}
+    ns = [model.ns_matrix(inp, z) + shift.get(z, 0.0) for z in model.C.ALL_ZONES]
+    prices, flows = model.clear(inp, ns, zero, zero)
+    assert np.allclose(prices[:, model.ZI["SE3"]], model.DUMP_PRICE)
+    assert np.allclose(prices[:, model.ZI["GER"]], model.SHED_PRICE)
+    assert np.all(flows == 0)

@@ -99,7 +99,8 @@
         "s2": "S2 – S1 + Tyskland behåller sin kärnkraft från 2010",
         "s3": "S3 – S2 + Barsebäck 1–2",
         "s2_full": "S2-full – S1 + Tyskland utan Energiewende (vind/sol som 2010, kolkraft kvar)",
-        "s3_full": "S3-full – S2-full + Barsebäck 1–2"
+        "s3_full": "S3-full – S2-full + Barsebäck 1–2",
+        "s4": "S4 – S3 utan de utlandskablar som byggts efter 2010"
       }
     },
     "border_mode": {

@@ -52,6 +52,7 @@ SERIES_LABEL: Final = {
     "s3": "S3",
     "s2_full": "S2-full",
     "s3_full": "S3-full",
+    "s4": "S4",
 }
 
 UNIT: Final = "EUR/MWh"

@@ -41,6 +41,7 @@ from .const import (
     DOMAIN,
     MAX_HISTORY_DAYS,
     NAME,
+    REPO_URL,
     SCENARIO_OPTIONS,
     SOURCE_ENTSOE,
     SOURCES,
@@ -51,10 +52,15 @@ from .engine.api import AccessDenied, ApiError, DataClient
 from .engine.cache import CET
 from .engine.entsoe import EntsoeSource
 
+# Translations may not contain URLs; the link is passed as a placeholder.
+DISCLAIMER_URL = f"{REPO_URL}/blob/main/DISCLAIMER.md"
+
 
 def _settings_schema(values: dict[str, Any]) -> dict[Any, Any]:
     return {
-        vol.Required(CONF_ZONES, default=values.get(CONF_ZONES, DEFAULT_ZONES)): SelectSelector(
+        vol.Required(
+            CONF_ZONES, default=[z.lower() for z in values.get(CONF_ZONES, DEFAULT_ZONES)]
+        ): SelectSelector(
             SelectSelectorConfig(
                 options=ZONE_OPTIONS,
                 multiple=True,
@@ -137,6 +143,7 @@ def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
         out.pop(CONF_ENTSOE_TOKEN, None)
     elif CONF_ENTSOE_TOKEN in out:
         out[CONF_ENTSOE_TOKEN] = out[CONF_ENTSOE_TOKEN].strip()
+    out[CONF_ZONES] = [z.upper() for z in out[CONF_ZONES]]
     out[CONF_HISTORY_DAYS] = int(out[CONF_HISTORY_DAYS])
     out[CONF_AVAILABILITY] = int(out[CONF_AVAILABILITY])
     return out
@@ -159,7 +166,12 @@ class WhatIfConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(title=NAME, data={}, options=_clean(user_input))
         schema = _settings_schema(user_input or {})
         schema[vol.Required(CONF_ACCEPT, default=False)] = BooleanSelector()
-        return self.async_show_form(step_id="user", data_schema=vol.Schema(schema), errors=errors)
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"disclaimer_url": DISCLAIMER_URL},
+        )
 
     @staticmethod
     @callback

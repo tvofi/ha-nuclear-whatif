@@ -14,7 +14,7 @@
     "step": {
       "user": {
         "title": "Kärnkraft – tänk om-priser",
-        "description": "Beräknar **hypotetiska** spotpriser, alltså vad de *kanske* hade blivit med mer kärnkraft i Sverige och Tyskland. Det är modelluppskattningar, **inte** verkliga, prognostiserade eller officiella priser, och de kan vara fel. Förlita dig inte på dem för beslut eller automationer.\n\nDin Home Assistant hämtar själv indata direkt från Nord Pools dataportal (eller ENTSO-E:s transparensplattform, om du väljer den nedan) och Energy-Charts (Fraunhofer ISE). Projektet har inget avtal med någon leverantör. Enligt Nord Pools villkor tillåts inte automatisk datautvinning, och data får inte spridas vidare utan skriftligt medgivande. Integrationen gör bara några få, långsamma anrop per dag, men en leverantör kan när som helst blockera åtkomsten. Du avgör själv om din användning är tillåten; publicera inte data eller resultat. Detta oberoende projekt är inte knutet till eller godkänt av leverantörerna och tillhandahålls utan några garantier. Se [ansvarsfriskrivningen](https://github.com/tvofi/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "description": "Beräknar **hypotetiska** spotpriser, alltså vad de *kanske* hade blivit med mer kärnkraft i Sverige och Tyskland. Det är modelluppskattningar, **inte** verkliga, prognostiserade eller officiella priser, och de kan vara fel. Förlita dig inte på dem för beslut eller automationer.\n\nDin Home Assistant hämtar själv indata direkt från Nord Pools dataportal (eller ENTSO-E:s transparensplattform, om du väljer den nedan) och Energy-Charts (Fraunhofer ISE). Projektet har inget avtal med någon leverantör. Enligt Nord Pools villkor tillåts inte automatisk datautvinning, och data får inte spridas vidare utan skriftligt medgivande. Integrationen gör bara några få, långsamma anrop per dag, men en leverantör kan när som helst blockera åtkomsten. Du avgör själv om din användning är tillåten; publicera inte data eller resultat. Detta oberoende projekt är inte knutet till eller godkänt av leverantörerna och tillhandahålls utan några garantier. Se [ansvarsfriskrivningen]({disclaimer_url}).",
         "data": {
           "zones": "Elområden",
           "scenarios": "Scenarier",
@@ -73,24 +73,24 @@
   "selector": {
     "zone": {
       "options": {
-        "SE1": "SE1 – Luleå",
-        "SE2": "SE2 – Sundsvall",
-        "SE3": "SE3 – Stockholm",
-        "SE4": "SE4 – Malmö",
-        "NO1": "NO1 – Oslo",
-        "NO2": "NO2 – Kristiansand",
-        "NO3": "NO3 – Trondheim",
-        "NO4": "NO4 – Tromsø",
-        "NO5": "NO5 – Bergen",
-        "FI": "FI – Finland",
-        "DK1": "DK1 – Västra Danmark",
-        "DK2": "DK2 – Östra Danmark",
-        "EE": "EE – Estland",
-        "LV": "LV – Lettland",
-        "LT": "LT – Litauen",
-        "GER": "DE-LU – Tyskland/Luxemburg",
-        "PL": "PL – Polen",
-        "NL": "NL – Nederländerna"
+        "se1": "SE1 – Luleå",
+        "se2": "SE2 – Sundsvall",
+        "se3": "SE3 – Stockholm",
+        "se4": "SE4 – Malmö",
+        "no1": "NO1 – Oslo",
+        "no2": "NO2 – Kristiansand",
+        "no3": "NO3 – Trondheim",
+        "no4": "NO4 – Tromsø",
+        "no5": "NO5 – Bergen",
+        "fi": "FI – Finland",
+        "dk1": "DK1 – Västra Danmark",
+        "dk2": "DK2 – Östra Danmark",
+        "ee": "EE – Estland",
+        "lv": "LV – Lettland",
+        "lt": "LT – Litauen",
+        "ger": "DE-LU – Tyskland/Luxemburg",
+        "pl": "PL – Polen",
+        "nl": "NL – Nederländerna"
       }
     },
     "scenario": {

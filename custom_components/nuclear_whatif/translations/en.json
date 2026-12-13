@@ -14,7 +14,7 @@
     "step": {
       "user": {
         "title": "Nuclear What-If Prices",
-        "description": "Calculates **hypothetical** day-ahead prices: what they *might* have been with more nuclear capacity in Sweden and Germany. These are model estimates, **not** real, forecast or official prices, and they can be wrong. Do not rely on them for decisions or automations.\n\nYour Home Assistant fetches the input data itself, directly from the Nord Pool data portal (or the ENTSO-E Transparency Platform, if you choose it below) and Energy-Charts (Fraunhofer ISE). This project has no agreement with any provider. Nord Pool's terms say it does not permit automatic extraction of data and forbid redistribution without written consent. The integration makes only a few slow requests per day, but a provider may block access at any time. You decide whether your use is allowed; do not publish the data or the results. This independent project is not affiliated with or endorsed by these providers and comes without any warranty. See the [disclaimer](https://github.com/tvofi/ha-nuclear-whatif/blob/main/DISCLAIMER.md).",
+        "description": "Calculates **hypothetical** day-ahead prices: what they *might* have been with more nuclear capacity in Sweden and Germany. These are model estimates, **not** real, forecast or official prices, and they can be wrong. Do not rely on them for decisions or automations.\n\nYour Home Assistant fetches the input data itself, directly from the Nord Pool data portal (or the ENTSO-E Transparency Platform, if you choose it below) and Energy-Charts (Fraunhofer ISE). This project has no agreement with any provider. Nord Pool's terms say it does not permit automatic extraction of data and forbid redistribution without written consent. The integration makes only a few slow requests per day, but a provider may block access at any time. You decide whether your use is allowed; do not publish the data or the results. This independent project is not affiliated with or endorsed by these providers and comes without any warranty. See the [disclaimer]({disclaimer_url}).",
         "data": {
           "zones": "Bidding zones",
           "scenarios": "Scenarios",
@@ -73,24 +73,24 @@
   "selector": {
     "zone": {
       "options": {
-        "SE1": "SE1 – Luleå",
-        "SE2": "SE2 – Sundsvall",
-        "SE3": "SE3 – Stockholm",
-        "SE4": "SE4 – Malmö",
-        "NO1": "NO1 – Oslo",
-        "NO2": "NO2 – Kristiansand",
-        "NO3": "NO3 – Trondheim",
-        "NO4": "NO4 – Tromsø",
-        "NO5": "NO5 – Bergen",
-        "FI": "FI – Finland",
-        "DK1": "DK1 – West Denmark",
-        "DK2": "DK2 – East Denmark",
-        "EE": "EE – Estonia",
-        "LV": "LV – Latvia",
-        "LT": "LT – Lithuania",
-        "GER": "DE-LU – Germany/Luxembourg",
-        "PL": "PL – Poland",
-        "NL": "NL – Netherlands"
+        "se1": "SE1 – Luleå",
+        "se2": "SE2 – Sundsvall",
+        "se3": "SE3 – Stockholm",
+        "se4": "SE4 – Malmö",
+        "no1": "NO1 – Oslo",
+        "no2": "NO2 – Kristiansand",
+        "no3": "NO3 – Trondheim",
+        "no4": "NO4 – Tromsø",
+        "no5": "NO5 – Bergen",
+        "fi": "FI – Finland",
+        "dk1": "DK1 – West Denmark",
+        "dk2": "DK2 – East Denmark",
+        "ee": "EE – Estonia",
+        "lv": "LV – Latvia",
+        "lt": "LT – Lithuania",
+        "ger": "DE-LU – Germany/Luxembourg",
+        "pl": "PL – Poland",
+        "nl": "NL – Netherlands"
       }
     },
     "scenario": {

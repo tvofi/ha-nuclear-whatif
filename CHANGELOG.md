@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+- **Map card** (`custom:nuclear-whatif-map-card`): prices and power flows for every bidding zone on a map of the Nord Pool area, for the actual market and each calculated scenario. Includes a change-vs-actual view, a timeline with playback, day navigation over the calculated history, a zone panel with net position and the day's curve, and a visual editor. The integration serves and loads the card itself; no dashboard resource is needed. See [docs/map-card.md](docs/map-card.md).
+- Websocket command `nuclear_whatif/map_data` with all zones' prices and all borders' flows for a day.
+- The model now reports border flows per scenario, calculated like the prices: actual flow plus the modelled change, within the border limits.
+
+### Changed
+- The market clearing adds a negligible cost (0.0001 €/MWh) per MWh moved across a border, so that flows around loops are unique. Prices change by far less than their rounding.
+- Stored results are recalculated once after the update to add the flows. This happens locally from cached data and needs no new requests for days already fetched.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

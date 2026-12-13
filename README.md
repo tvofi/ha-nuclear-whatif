@@ -43,6 +43,8 @@ All added reactors are assumed to be 90 % available (configurable) and to bid 5 
 * **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration.
 * **A "Model status" sensor** that shows `ready`, `calculating`, `calculating history` or `error`, with details as attributes.
 * Tomorrow's scenario prices once the day-ahead auction has been published (around 13:00 CET).
+* **A map card** that shows the price of every zone and the power flow on every border, for
+  the actual market or any scenario, and lets you step through the day. See [Map card](#map-card).
 
 ## Requirements
 
@@ -125,6 +127,22 @@ those limits on purpose:
 
 Both steps happen in the background. Follow the progress in the *Model status* sensor.
 
+## Map card
+
+The integration includes a card that draws prices and power flows on a map of the Nord Pool
+area. Pick *Actual* or a scenario, switch to *Δ vs actual* to see what changes, and drag the
+timeline or press ▶ to play through the day. Add it from **Add card → Nuclear What-If map**,
+or in YAML:
+
+```yaml
+type: custom:nuclear-whatif-map-card
+scenario: s2
+zone: SE3
+```
+
+No dashboard resource is needed; the integration loads the card itself. Options and details
+are in [docs/map-card.md](docs/map-card.md).
+
 ## Dashboards
 
 **History graph** (built-in *Statistics graph* card):
@@ -198,6 +216,9 @@ as Home Assistant's built-in Nord Pool integration, with a handful of slow reque
 That is not a licence, and Nord Pool may block it at any time. You decide whether your use is
 allowed, and you must not republish the data or the results. See
 [DISCLAIMER.md](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility).
+
+The map card's zone outlines are derived from [Natural Earth](https://www.naturalearthdata.com/)
+boundaries (public domain) by merging counties, so they are approximate.
 
 ### Dependencies (installed separately, not bundled)
 

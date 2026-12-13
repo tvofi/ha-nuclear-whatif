@@ -85,6 +85,13 @@ so that any remaining calibration error cancels. The base case usually reproduce
 to within about €0.5/MWh. The *Model status* sensor and diagnostics report the calibration
 error.
 
+**Flows** (shown by the map card) use the same delta method: actual day-ahead flow plus the
+change in the modelled flow between the scenario and the base case, kept within the border
+limits. Moving power across a border carries a negligible cost (0.0001 €/MWh) in the linear
+programme. Without it, flows around loops in the grid (for example SE3–NO1–NO2–DK1–SE3) are not
+unique and could jump between equally good solutions. Flows are a by-product of a coarse zonal
+model: treat them as an indication of direction and rough size, not as a flow forecast.
+
 History days are computed at hourly resolution to save CPU. Today and tomorrow use the native
 15-minute resolution.
 

@@ -39,6 +39,10 @@ Z = len(C.ALL_ZONES)
 ZI = {z: i for i, z in enumerate(C.ALL_ZONES)}
 
 
+# Bump when the shape or meaning of run()'s result changes: stored results are recomputed.
+RESULT_VERSION = 2
+
+
 class ModelError(Exception):
     """Raised when inputs are insufficient to run the model."""
 
@@ -324,13 +328,25 @@ def capacities(inp: DayInputs, mode: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 # ------------------------------------------------------------------------ clearing
-def clear(inp: DayInputs, ns: list[np.ndarray], lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
-    """Clear every MTU. ns: per zone [T, G] net supply. Returns prices [T, Z]."""
+# A tiny cost per MWh moved across a border. Without it, flows around loops in the grid
+# are not unique (any split with the same prices is optimal) and the flow map would jump
+# between equivalent solutions. It shifts prices by far less than their 0.01 rounding.
+FLOW_COST = 1e-4
+
+
+def clear(
+    inp: DayInputs, ns: list[np.ndarray], lo: np.ndarray, hi: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Clear every MTU. ns: per zone [T, G] net supply.
+
+    Returns prices [T, Z] and border flows [T, B] (positive = a -> b, MW).
+    """
     T = inp.ts.size
     B = len(C.BORDER_LIST)
     a_idx = np.array([ZI[a] for a, _ in C.BORDER_LIST])
     b_idx = np.array([ZI[b] for _, b in C.BORDER_LIST])
     out = np.zeros((T, Z))
+    flows = np.zeros((T, B))
     for t in range(T):
         rows, cols, data, costs, ub = [], [], [], [], []
         n = 0
@@ -346,21 +362,26 @@ def clear(inp: DayInputs, ns: list[np.ndarray], lo: np.ndarray, hi: np.ndarray) 
             n += k.size
             rhs[zi] = -ns[zi][t, 0]
         nx = n
-        # flows: +1 at receiving zone b, -1 at sending zone a
-        fcols = np.arange(nx, nx + B)
-        rows += [b_idx, a_idx]
-        cols += [fcols, fcols]
-        data += [np.ones(B), -np.ones(B)]
+        # flow = forward - backward; each part is +1 at its receiving zone, -1 at its sender
+        fwd = np.arange(nx, nx + B)
+        bwd = np.arange(nx + B, nx + 2 * B)
+        rows += [b_idx, a_idx, a_idx, b_idx]
+        cols += [fwd, fwd, bwd, bwd]
+        data += [np.ones(B), -np.ones(B), np.ones(B), -np.ones(B)]
         A = sparse.csr_matrix(
-            (np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(Z, nx + B)
+            (np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))),
+            shape=(Z, nx + 2 * B),
         )
-        c = np.concatenate([*costs, np.zeros(B)])  # flows are free; prices are the duals
-        bounds = np.column_stack([np.r_[np.zeros(nx), lo[t]], np.r_[np.concatenate(ub), hi[t]]])
+        c = np.concatenate([*costs, np.full(2 * B, FLOW_COST)])  # prices are the duals
+        f_lo = np.r_[np.clip(lo[t], 0, None), np.clip(-hi[t], 0, None)]
+        f_hi = np.r_[np.clip(hi[t], 0, None), np.clip(-lo[t], 0, None)]
+        bounds = np.column_stack([np.r_[np.zeros(nx), f_lo], np.r_[np.concatenate(ub), f_hi]])
         res = linprog(c, A_eq=A, b_eq=rhs, bounds=bounds, method="highs")
         if res.status != 0:
             raise ModelError(f"market clearing failed at MTU {t}: {res.message}")
         out[t] = res.eqlin.marginals
-    return out
+        flows[t] = res.x[nx : nx + B] - res.x[nx + B :]
+    return out, flows
 
 
 # ------------------------------------------------------------------------ scenarios
@@ -382,7 +403,7 @@ def scenario_specs(opt: Options) -> dict[str, dict[str, Any]]:
     return {k: specs[k] for k in opt.scenarios}
 
 
-def _solve(inp: DayInputs, spec: dict[str, Any], lo, hi) -> np.ndarray:
+def _solve(inp: DayInputs, spec: dict[str, Any], lo, hi) -> tuple[np.ndarray, np.ndarray]:
     ns = []
     for z in C.ALL_ZONES:
         kw: dict[str, Any] = {"blocks": spec.get("blocks", {}).get(z, ())}
@@ -396,21 +417,30 @@ def _solve(inp: DayInputs, spec: dict[str, Any], lo, hi) -> np.ndarray:
 
 
 def run(inp: DayInputs, opt: Options) -> dict[str, Any]:
-    """Run base + scenarios. Returns a JSON-serialisable result for the report zones."""
+    """Run base + scenarios. Returns a JSON-serialisable result for the report zones.
+
+    Prices and border flows of a scenario are both "actual + (model scenario - model base)",
+    so the model's own calibration error cancels out. Flows stay within the border limits.
+    """
     lo, hi = capacities(inp, opt.border_mode)
-    base = _solve(inp, {}, lo, hi)
+    base, base_flows = _solve(inp, {}, lo, hi)
     rep = [ZI[z] for z in C.REPORT_ZONES]
     actual = inp.price[:, rep]
     calib = np.abs(base[:, rep] - actual).mean(axis=0)
     prices = {"actual": actual}
+    flows = {"actual": inp.flows}
     for name, spec in scenario_specs(opt).items():
-        prices[name] = actual + (_solve(inp, spec, lo, hi)[:, rep] - base[:, rep])
+        sp, sf = _solve(inp, spec, lo, hi)
+        prices[name] = actual + (sp[:, rep] - base[:, rep])
+        flows[name] = np.clip(inp.flows + (sf - base_flows), lo, hi)
     return {
         "day": inp.day,
         "resolution": inp.resolution,
         "ts": [int(t) for t in inp.ts],
         "zones": list(C.REPORT_ZONES),
         "prices": {k: np.round(v, 2).tolist() for k, v in prices.items()},
+        "borders": [f"{a}|{b}" for a, b in C.BORDER_LIST],
+        "flows": {k: np.rint(v).astype(int).tolist() for k, v in flows.items()},
         "calibration_error": {
             z: round(float(e), 2) for z, e in zip(C.REPORT_ZONES, calib, strict=True)
         },

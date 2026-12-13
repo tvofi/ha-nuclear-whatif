@@ -33,7 +33,9 @@ MAX_HISTORY_DAYS: Final = 60
 DEFAULT_BORDER_MODE: Final = "today"
 DEFAULT_AVAILABILITY: Final = 90
 
-ZONE_OPTIONS: Final = list(REPORT_ZONES)
+# Selector option values must be lowercase (translation keys); options store the
+# uppercase area codes. The config flow converts between the two.
+ZONE_OPTIONS: Final = [z.lower() for z in REPORT_ZONES]
 SCENARIO_OPTIONS: Final = list(SCENARIOS)
 BORDER_MODES: Final = ["today", "ntc"]
 

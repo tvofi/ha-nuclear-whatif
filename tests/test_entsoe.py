@@ -179,7 +179,7 @@ async def test_prices_via_builtin_nord_pool(hass: HomeAssistant) -> None:
 
 # ------------------------------------------------------------------ config flow
 USER_INPUT = {
-    CONF_ZONES: ["SE3"],
+    CONF_ZONES: ["se3"],
     CONF_SCENARIOS: ["s1"],
     CONF_HISTORY_DAYS: 7.0,
     CONF_BORDER_MODE: "today",
@@ -216,6 +216,7 @@ async def test_config_flow_entsoe_token(hass: HomeAssistant, no_worker, fake_cli
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["options"][CONF_ENTSOE_TOKEN] == "good"
+    assert result["options"][CONF_ZONES] == ["SE3"]  # stored as the area code
     await hass.async_block_till_done()
 
     from custom_components.nuclear_whatif.diagnostics import (

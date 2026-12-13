@@ -18,7 +18,7 @@ from .const import ACTUAL, ATTRIBUTION, DOMAIN, NAME, REPO_URL, SERIES_LABEL, UN
 from .coordinator import WhatIfCoordinator
 from .engine import const as EC
 from .engine.cache import CET
-from .statistics import statistic_id
+from .statistics import sensor_unique_id, statistic_id
 
 
 async def async_setup_entry(
@@ -64,7 +64,7 @@ class PriceSensor(_Base):
     def __init__(self, coordinator: WhatIfCoordinator, zone: str, series: str) -> None:
         super().__init__(coordinator)
         self.zone, self.series = zone, series
-        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{zone.lower()}_{series}"
+        self._attr_unique_id = sensor_unique_id(coordinator.config_entry.entry_id, zone, series)
         self._attr_translation_placeholders = {"zone": zone, "series": SERIES_LABEL[series]}
         self._attr_entity_registry_enabled_default = True
 

@@ -64,7 +64,7 @@ developed. The list of cables is in the
   * The state is the price of the current 15-minute period, in €/MWh.
   * Attributes: `today` and `tomorrow` (lists of `start`/`end`/`value`, ready for chart cards), `average_today`, `min_today`, `max_today` and `change_vs_actual_today`.
   * An **"Actual"** sensor per zone shows the real day-ahead price, for comparison.
-* **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration.
+* **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration. The same backfilled hours also go into each price sensor's own long-term statistics, for the time before the sensor existed, so they show in the sensor's history graph too. That graph shows hourly averages for those days and the recorded states from installation on.
 * **A "Model status" sensor** that shows `ready`, `calculating`, `calculating history` or `error`, with details as attributes.
 * Tomorrow's scenario prices once the day-ahead auction has been published (around 13:00 CET).
 * **A map card** that shows the price of every zone and the power flow on every border, for
@@ -233,6 +233,7 @@ behaviour.
 | *Model status* = `error`, `last_error` mentions 429 or timeout | A data provider is busy or rate-limiting. The integration retries automatically every 15 minutes. |
 | `last_error` mentions `access refused` or HTTP 401/403 | The data provider no longer serves this data openly. The integration waits 6 hours before trying again and never tries to get around a refusal. |
 | `no day-ahead prices published` | Prices for the day aren't available yet, or the data portal is down. |
+| A sensor's history starts at installation | Backfilled days appear in a sensor's history graph as hourly long-term statistics, not as recorded states. Restart Home Assistant once after updating so all stored days are written. The `nuclear_whatif:<zone>_<series>` statistics always hold all calculated days: use them in a *Statistics graph* card, or step through days on the map card. *Model status* shows how many days are calculated (`history_days_available`). |
 | SciPy fails to install | You are probably on 32-bit hardware, which is not supported. |
 | Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi/ha-nuclear-whatif/issues). |
 

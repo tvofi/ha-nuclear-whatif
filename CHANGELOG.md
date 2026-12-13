@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 - [docs/heat-pump-optimizer.md](docs/heat-pump-optimizer.md): the planned *Scenario savings* column in Heat Pump Cost Optimizer (not released yet), and two ways to estimate scenario savings with it today: repricing the energy actually used, or a shadow entry that controls nothing.
 - A notice at the top of the README and a new disclaimer section about how the project was built with AI coding assistants, what that risks, and its limits. The README and disclaimer now also say plainly that this is an experimental hobby project built on simplified models and assumptions, and that the counterfactual scenarios are mainly experiments and entertainment.
 
+- Backfilled history now also fills each price sensor's own long-term statistics for the hours before the sensor was created, so the backfilled days show in the sensor's history graph and more-info dialog. Hours after creation are left to the recorder.
+
 ### Changed
 - The market clearing no longer fails when a zone cannot balance. It sheds load at 4,000 €/MWh, or dumps a surplus at −500 €/MWh. Results that cleared before are unchanged.
 - The disclaimer's sections are renumbered: the new section 2 moves the later ones down by one.

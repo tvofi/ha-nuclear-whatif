@@ -138,6 +138,10 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.async_update_listeners()
 
     # ------------------------------------------------------------------ worker
+    @property
+    def _entry_id(self) -> str:
+        return self.config_entry.entry_id
+
     def _today(self) -> dt.date:
         return dt_util.utcnow().astimezone(K.CET).date()
 
@@ -209,7 +213,9 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for day in (today - dt.timedelta(days=1), today):
             result = self.results.get(day.isoformat())
             if result and "prices" in result:
-                await async_import_day(self.hass, result, self.zones, [ACTUAL, *self.scenarios])
+                await async_import_day(
+                    self.hass, result, self.zones, [ACTUAL, *self.scenarios], self._entry_id
+                )
 
         earliest = service.earliest_day(today, self.source)
         missing = [
@@ -273,7 +279,9 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         result = await self.hass.async_add_executor_job(work)
         self.results[key] = result
         await self._results_store.async_save({"signature": self.signature, "days": self.results})
-        await async_import_day(self.hass, result, self.zones, [ACTUAL, *self.scenarios])
+        await async_import_day(
+            self.hass, result, self.zones, [ACTUAL, *self.scenarios], self._entry_id
+        )
         self.async_set_updated_data(self.results)
 
     def _prune(self, today: dt.date) -> None:
@@ -285,7 +293,9 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _import_all_statistics(self) -> None:
         for result in self.results.values():
             if "prices" in result:
-                await async_import_day(self.hass, result, self.zones, [ACTUAL, *self.scenarios])
+                await async_import_day(
+                    self.hass, result, self.zones, [ACTUAL, *self.scenarios], self._entry_id
+                )
 
     # ------------------------------------------------------------------ accessors
     def series(self, day: dt.date, zone: str, key: str) -> list[tuple[int, int, float]] | None:

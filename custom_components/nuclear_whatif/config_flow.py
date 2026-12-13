@@ -41,6 +41,7 @@ from .const import (
     DOMAIN,
     MAX_HISTORY_DAYS,
     NAME,
+    REPO_URL,
     SCENARIO_OPTIONS,
     SOURCE_ENTSOE,
     SOURCES,
@@ -50,6 +51,9 @@ from .const import (
 from .engine.api import AccessDenied, ApiError, DataClient
 from .engine.cache import CET
 from .engine.entsoe import EntsoeSource
+
+# Translations may not contain URLs; the link is passed as a placeholder.
+DISCLAIMER_URL = f"{REPO_URL}/blob/main/DISCLAIMER.md"
 
 
 def _settings_schema(values: dict[str, Any]) -> dict[Any, Any]:
@@ -162,7 +166,12 @@ class WhatIfConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(title=NAME, data={}, options=_clean(user_input))
         schema = _settings_schema(user_input or {})
         schema[vol.Required(CONF_ACCEPT, default=False)] = BooleanSelector()
-        return self.async_show_form(step_id="user", data_schema=vol.Schema(schema), errors=errors)
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"disclaimer_url": DISCLAIMER_URL},
+        )
 
     @staticmethod
     @callback

@@ -5,8 +5,9 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.const import EVENT_COMPONENT_LOADED
 from homeassistant.core import HomeAssistant
-from homeassistant.setup import async_setup_component
+from homeassistant.setup import ATTR_COMPONENT, async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.nuclear_whatif import _async_register_card
@@ -17,6 +18,7 @@ from custom_components.nuclear_whatif.const import (
     CONF_HISTORY_DAYS,
     CONF_SCENARIOS,
     CONF_ZONES,
+    DATA_CARD_URL,
     DOMAIN,
     FRONTEND_URL,
     VERSION,
@@ -88,5 +90,19 @@ async def test_card_is_served_when_frontend_is_loaded(hass: HomeAssistant) -> No
         add_url.assert_not_called()
         hass.config.components.add("frontend")
         await _async_register_card(hass)
+        await _async_register_card(hass)  # registered once only
     add_url.assert_called_once_with(hass, f"{FRONTEND_URL}/{CARD_FILE}")
+    assert hass.data[DATA_CARD_URL] == f"{FRONTEND_URL}/{CARD_FILE}"
     assert FRONTEND_URL.endswith(f"/{VERSION}")
+
+
+async def test_card_waits_for_a_late_frontend(hass: HomeAssistant) -> None:
+    """If the frontend is set up after the integration, the card is registered then."""
+    assert await async_setup_component(hass, "http", {})
+    with patch("homeassistant.components.frontend.add_extra_js_url") as add_url:
+        assert await async_setup_component(hass, DOMAIN, {})
+        add_url.assert_not_called()
+        hass.config.components.add("frontend")
+        hass.bus.async_fire(EVENT_COMPONENT_LOADED, {ATTR_COMPONENT: "frontend"})
+        await hass.async_block_till_done()
+    add_url.assert_called_once_with(hass, f"{FRONTEND_URL}/{CARD_FILE}")

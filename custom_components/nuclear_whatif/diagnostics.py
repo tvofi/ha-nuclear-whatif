@@ -8,7 +8,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import WhatIfConfigEntry
-from .const import CONF_ENTSOE_TOKEN, VERSION
+from .const import CONF_ENTSOE_TOKEN, DATA_CARD_URL, VERSION
 
 
 async def async_get_config_entry_diagnostics(
@@ -28,6 +28,7 @@ async def async_get_config_entry_diagnostics(
     }
     return {
         "version": VERSION,
+        "map_card_url": hass.data.get(DATA_CARD_URL),
         "options": async_redact_data(dict(entry.options), {CONF_ENTSOE_TOKEN}),
         "day_ahead_source": c.source_name,
         "prices_via_home_assistant_nord_pool": getattr(c.client, "prices_via_core", 0),

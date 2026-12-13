@@ -68,7 +68,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.signature = (
             f"{','.join(sorted(self.scenarios))}|{self.model_options.border_mode}|"
-            f"{self.model_options.availability:.3f}|{model.__name__}"
+            f"{self.model_options.availability:.3f}|{model.__name__}|v{model.RESULT_VERSION}"
         )
         self._results_store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.results"

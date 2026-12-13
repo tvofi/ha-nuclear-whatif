@@ -8,9 +8,12 @@ from .engine.const import REPORT_ZONES, SCENARIOS
 
 DOMAIN: Final = "nuclear_whatif"
 NAME: Final = "Nuclear What-If Prices"
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 REPO_URL: Final = "https://github.com/tvofi/ha-nuclear-whatif"
 USER_AGENT: Final = f"ha-nuclear-whatif/{VERSION} (+{REPO_URL})"
+# The bundled map card is served from a versioned URL, so updates bypass browser caches.
+FRONTEND_URL: Final = f"/{DOMAIN}_frontend/{VERSION}"
+CARD_FILE: Final = "nuclear-whatif-map-card.js"
 
 CONF_ZONES: Final = "zones"
 CONF_SCENARIOS: Final = "scenarios"

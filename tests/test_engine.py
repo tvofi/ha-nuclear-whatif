@@ -184,3 +184,31 @@ def test_denied_past_days_are_never_requested_again() -> None:
         service.ensure_data(client, cache, [DAY - dt.timedelta(days=70)], today=DAY, flow_days=[])
     )
     assert client.requests_made == n
+
+
+def test_flows_follow_scenarios_and_respect_limits(filled_cache) -> None:
+    inp = model.build_inputs(filled_cache, DAY.isoformat(), 3600)
+    res = model.run(inp, model.Options(scenarios=("s1", "s2")))
+    borders = res["borders"]
+    assert borders == [f"{a}|{b}" for a, b in model.C.BORDER_LIST]
+    act = np.array(res["flows"]["actual"])
+    s2 = np.array(res["flows"]["s2"])
+    assert act.shape == (24, len(borders))
+    assert s2.shape == act.shape
+    # the actual series is the observed day-ahead flow
+    assert np.allclose(act, np.rint(inp.flows))
+    lo, hi = model.capacities(inp, "today")
+    assert np.all(s2 >= np.floor(lo) - 1)
+    assert np.all(s2 <= np.ceil(hi) + 1)
+
+    # with 20 GW more nuclear in Germany, Germany exports more (or imports less) on net
+    def net_export(f: np.ndarray) -> float:
+        total = np.zeros(f.shape[0])
+        for j, (a, b) in enumerate(model.C.BORDER_LIST):
+            if a == "GER":
+                total += f[:, j]
+            elif b == "GER":
+                total -= f[:, j]
+        return float(total.mean())
+
+    assert net_export(s2) > net_export(act) + 100

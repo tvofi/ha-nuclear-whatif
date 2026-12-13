@@ -1,16 +1,17 @@
 {
   "domain": "nuclear_whatif",
   "name": "Nuclear What-If Prices",
-  "after_dependencies": ["nordpool", "recorder"],
+  "after_dependencies": ["frontend", "nordpool", "recorder"],
   "categories": ["energy.energy_prices"],
   "codeowners": ["@tvofi"],
   "config_flow": true,
   "connectivity": ["cloud"],
+  "dependencies": ["http", "websocket_api"],
   "documentation": "https://github.com/tvofi/ha-nuclear-whatif",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/tvofi/ha-nuclear-whatif/issues",
   "requirements": ["defusedxml>=0.7.1", "scipy>=1.13"],
   "single_config_entry": true,
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

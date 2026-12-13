@@ -35,12 +35,14 @@ OPTIONS = {
 async def test_map_data(
     hass: HomeAssistant, hass_ws_client, freezer: FrozenDateTimeFactory, no_worker, fake_client
 ) -> None:
+    # Authenticate first: the test token is issued at the real time, and a token from
+    # "the future" would be rejected once the clock is moved back.
+    client = await hass_ws_client(hass)
     freezer.move_to("2026-12-12T09:07:00+00:00")
     entry = MockConfigEntry(domain=DOMAIN, options=OPTIONS)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    client = await hass_ws_client(hass)
 
     await client.send_json_auto_id({"type": f"{DOMAIN}/map_data"})
     msg = await client.receive_json()

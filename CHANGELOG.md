@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - Map card: better contrast for the price-change chips in dark themes.
+- Map card: registered even if Home Assistant's frontend finishes loading after the integration, so the card can't go missing. Its URL is logged at startup and shown in diagnostics (`map_card_url`), and the docs have a "Card not found" checklist.
 
 ## [0.2.0] - 2026-12-13
 

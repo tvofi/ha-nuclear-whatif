@@ -9,13 +9,14 @@ import logging
 import pathlib
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_COMPONENT_LOADED, Platform
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.setup import ATTR_COMPONENT
 
 from . import websocket
-from .const import CARD_FILE, DOMAIN, FRONTEND_URL
+from .const import CARD_FILE, DATA_CARD_URL, DOMAIN, FRONTEND_URL
 from .coordinator import WhatIfCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,17 +29,32 @@ type WhatIfConfigEntry = ConfigEntry[WhatIfCoordinator]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the websocket API and serve the map card."""
     websocket.async_register(hass)
-    await _async_register_card(hass)
+    if _frontend_ready(hass):
+        await _async_register_card(hass)
+    else:
+        # The frontend is normally set up first (after_dependencies). If it is not yet,
+        # register the card as soon as it is, so the card never goes missing.
+        @callback
+        def _component_loaded(event: Event) -> None:
+            if event.data.get(ATTR_COMPONENT) == "frontend" and _frontend_ready(hass):
+                unsub()
+                hass.async_create_task(_async_register_card(hass), eager_start=True)
+
+        unsub = hass.bus.async_listen(EVENT_COMPONENT_LOADED, _component_loaded)
     return True
+
+
+def _frontend_ready(hass: HomeAssistant) -> bool:
+    return "frontend" in hass.config.components and hasattr(hass, "http")
 
 
 async def _async_register_card(hass: HomeAssistant) -> None:
     """Serve the bundled map card and load it on every dashboard.
 
     The URL contains the version, so browsers fetch the new card after an update.
-    Skipped when the frontend is not set up (e.g. a headless or test installation).
+    Skipped on installations without a frontend (e.g. headless or tests).
     """
-    if "frontend" not in hass.config.components or not hasattr(hass, "http"):
+    if hass.data.get(DATA_CARD_URL) or not _frontend_ready(hass):
         return
     from homeassistant.components.frontend import add_extra_js_url
     from homeassistant.components.http import StaticPathConfig
@@ -47,8 +63,10 @@ async def _async_register_card(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=True)]
     )
-    add_extra_js_url(hass, f"{FRONTEND_URL}/{CARD_FILE}")
-    _LOGGER.debug("Map card served at %s/%s", FRONTEND_URL, CARD_FILE)
+    url = f"{FRONTEND_URL}/{CARD_FILE}"
+    add_extra_js_url(hass, url)
+    hass.data[DATA_CARD_URL] = url
+    _LOGGER.info("Map card (custom:nuclear-whatif-map-card) loaded from %s", url)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WhatIfConfigEntry) -> bool:

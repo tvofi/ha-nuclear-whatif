@@ -25,7 +25,8 @@ Or in YAML:
 type: custom:nuclear-whatif-map-card
 ```
 
-If the card is not found right after installing or updating, reload the browser page.
+If the card is not found ("Custom element doesn't exist: nuclear-whatif-map-card"), see
+[Card not found](#card-not-found).
 
 ## What it shows
 
@@ -85,3 +86,23 @@ unit: cent_kwh
   approximate. The real borders between bidding zones do not always follow county lines.
 * The card reads its data through the websocket command `nuclear_whatif/map_data`. It
   refreshes every five minutes and when the day changes.
+
+## Card not found
+
+If the card picker doesn't list the card, or a dashboard says
+*Custom element doesn't exist: nuclear-whatif-map-card*:
+
+1. **Check the version.** The card needs version 0.2.0 or later. Under **Settings → Devices &
+   services → Nuclear What-If Prices** the device shows the installed version. If it is older,
+   open the integration in the Marketplace (or HACS), choose **Update information**, then
+   **Update**.
+2. **Restart Home Assistant** after installing or updating. A restart is needed for the card to
+   be served; reloading the integration is not enough.
+3. **Reload the page** in the browser. In the companion app, use *Settings → Companion app →
+   Debugging → Reset frontend cache*, or pull down to refresh.
+4. **Check that the card is served.** Open
+   `http://<your-home-assistant>:8123/nuclear_whatif_frontend/<version>/nuclear-whatif-map-card.js`
+   (for example `.../0.2.1/...`). If you get a 404, the integration is not loaded or not
+   updated: look under **Settings → System → Logs** for `nuclear_whatif`. At startup the
+   integration logs *Map card (custom:nuclear-whatif-map-card) loaded from …*, and its
+   diagnostics show the URL as `map_card_url`.

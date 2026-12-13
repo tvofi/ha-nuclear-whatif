@@ -13,5 +13,5 @@
   "issue_tracker": "https://github.com/tvofi/ha-nuclear-whatif/issues",
   "requirements": ["defusedxml>=0.7.1", "scipy>=1.13"],
   "single_config_entry": true,
-  "version": "0.2.0"
+  "version": "0.2.1"
 }

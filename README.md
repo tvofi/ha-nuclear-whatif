@@ -14,6 +14,11 @@ day-ahead price next to model estimates for three "what-if" scenarios, for every
 Baltic bidding zone plus Germany, Poland and the Netherlands. It also keeps up to 60 days of
 history.
 
+<p align="center">
+  <img src="docs/images/map-card-light.png" alt="The map card: bidding zones coloured by price under scenario S2, with animated power flows, a zone panel with the day's price curve, and all zones ranked by price" width="900">
+  <br><sub>The included map card. Screenshots use synthetic example data, not real prices.</sub>
+</p>
+
 > [!IMPORTANT]
 > The scenario prices are **hypothetical model estimates**, not real or forecast prices, and
 > they can be wrong. They are meant for information and education. Do not rely on them for
@@ -139,6 +144,17 @@ type: custom:nuclear-whatif-map-card
 scenario: s2
 zone: SE3
 ```
+
+<table>
+  <tr>
+    <td width="68%"><img src="docs/images/map-card-dark-delta.png" alt="Change-vs-actual view for scenario S3 in a dark theme: zones coloured by how much cheaper they get, flows showing how they change, and zones ranked by change"></td>
+    <td width="32%"><img src="docs/images/map-card-mobile.png" alt="The map card on a phone in a dark theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><i>Δ vs actual</i> for S3, dark theme</sub></td>
+    <td align="center"><sub>On a phone</sub></td>
+  </tr>
+</table>
 
 No dashboard resource is needed; the integration loads the card itself. Options and details
 are in [docs/map-card.md](docs/map-card.md).

@@ -52,9 +52,12 @@ async def test_full_cycle(
     price = "sensor.nuclear_what_if_prices_se3_s1_price"
     assert hass.states.get(price).state == "unavailable"
 
-    with patch(
-        "homeassistant.components.recorder.statistics.async_add_external_statistics"
-    ) as add_stats:
+    with (
+        patch(
+            "homeassistant.components.recorder.statistics.async_add_external_statistics"
+        ) as add_stats,
+        patch("homeassistant.components.recorder.statistics.async_import_statistics"),
+    ):
         assert await coord._step() is True  # today computed, one history day pending
         assert await coord._step() is False  # history done
     assert coord.status == "ready"
@@ -71,9 +74,12 @@ async def test_full_cycle(
 
     # later in the day, the next cycle adds the new hours
     freezer.move_to("2026-12-12T20:30:00+00:00")
-    with patch(
-        "homeassistant.components.recorder.statistics.async_add_external_statistics"
-    ) as add_later:
+    with (
+        patch(
+            "homeassistant.components.recorder.statistics.async_add_external_statistics"
+        ) as add_later,
+        patch("homeassistant.components.recorder.statistics.async_import_statistics"),
+    ):
         coord.history_days = 1
         assert await coord._step() is False
     starts = [
@@ -106,7 +112,10 @@ async def test_full_cycle(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     coord = entry.runtime_data
-    with patch("homeassistant.components.recorder.statistics.async_add_external_statistics"):
+    with (
+        patch("homeassistant.components.recorder.statistics.async_add_external_statistics"),
+        patch("homeassistant.components.recorder.statistics.async_import_statistics"),
+    ):
         assert await coord._step() is False
     assert fake_client.requests_made == made
 
@@ -156,3 +165,52 @@ async def test_worker_survives_errors(hass: HomeAssistant, fake_client) -> None:
         assert coord.status == "error"
         assert "provider down" in coord.last_error
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_backfill_fills_sensor_history_before_creation(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, no_worker, fake_client
+) -> None:
+    import datetime as dt
+
+    freezer.move_to("2026-12-12T09:07:00+00:00")
+    hass.config.components.add("recorder")
+    entry = await _setup(hass)
+    coord = entry.runtime_data
+    price = "sensor.nuclear_what_if_prices_se3_s1_price"
+    cutoff = dt.datetime(2026, 12, 12, 9, 0, tzinfo=dt.UTC)
+
+    with (
+        patch("homeassistant.components.recorder.statistics.async_add_external_statistics"),
+        patch("homeassistant.components.recorder.statistics.async_import_statistics") as imp,
+    ):
+        assert await coord._step() is True  # today
+        assert await coord._step() is False  # yesterday, from history
+    calls = {c.args[1]["statistic_id"]: c.args for c in imp.call_args_list}
+    assert price in calls
+    assert "sensor.nuclear_what_if_prices_se4_actual_price" in calls
+    meta = calls[price][1]
+    assert meta["source"] == "recorder"
+    assert meta["unit_of_measurement"] == "EUR/MWh"
+    starts = [
+        s["start"]
+        for c in imp.call_args_list
+        if c.args[1]["statistic_id"] == price
+        for s in c.args[2]
+    ]
+    # yesterday in full, and today's hours before the sensor was created, never later ones
+    assert min(starts) <= dt.datetime(2026, 12, 11, 0, 0, tzinfo=dt.UTC)
+    assert max(starts) < cutoff
+    assert all(s < cutoff for s in starts)
+
+    # without a known creation time nothing is written to the sensor's own statistics
+    imp.reset_mock()
+    with (
+        patch("homeassistant.components.recorder.statistics.async_add_external_statistics"),
+        patch("homeassistant.components.recorder.statistics.async_import_statistics") as imp,
+        patch(
+            "custom_components.nuclear_whatif.statistics.sensor_backfill_cutoff",
+            return_value=None,
+        ),
+    ):
+        await coord._import_all_statistics()
+    imp.assert_not_called()

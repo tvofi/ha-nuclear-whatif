@@ -42,6 +42,11 @@ ZI = {z: i for i, z in enumerate(C.ALL_ZONES)}
 # Bump when the shape or meaning of run()'s result changes: stored results are recomputed.
 RESULT_VERSION = 2
 
+# Price bounds of the clearing: a zone that cannot balance within its curve and the border
+# limits sheds load at the top of the grid, or dumps supply at the bottom, instead of failing.
+SHED_PRICE = float(GRID[-1])
+DUMP_PRICE = float(GRID[0])
+
 
 class ModelError(Exception):
     """Raised when inputs are insufficient to run the model."""
@@ -308,6 +313,26 @@ def ns_matrix(inp: DayInputs, zone: str, blocks=(), vre_reduction=None, coal=Non
     return np.maximum.accumulate(ns, axis=1)
 
 
+def remove_cables(lo: np.ndarray, hi: np.ndarray, cut: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Scale each listed border's limits down by the share of its capacity that is removed.
+
+    cut: border -> MW removed (both directions). The share is taken of the border's typical
+    NTC in each direction, so a border's limit today (which may be reduced by an outage or by
+    congestion) shrinks in the same proportion. A border whose whole capacity is removed is 0.
+    """
+    lo, hi = lo.copy(), hi.copy()
+    for j, (border, (ab, ba)) in enumerate(C.BORDERS.items()):
+        mw = cut.get(border)
+        if not mw:
+            continue
+        f_ab = max(0.0, ab - mw) / ab if ab else 0.0
+        f_ba = max(0.0, ba - mw) / ba if ba else 0.0
+        for arr in (lo, hi):
+            col = arr[:, j]
+            arr[:, j] = np.where(col > 0, col * f_ab, col * f_ba)
+    return lo, hi
+
+
 def capacities(inp: DayInputs, mode: str) -> tuple[np.ndarray, np.ndarray]:
     """Lower/upper flow bounds [T, B] for each border (positive = a -> b)."""
     T, B = inp.flows.shape
@@ -361,6 +386,14 @@ def clear(
             ub.append(steps[k])
             n += k.size
             rhs[zi] = -ns[zi][t, 0]
+        # load shedding (+1, at SHED_PRICE) and supply dumping (-1, at DUMP_PRICE) per zone
+        zr = np.arange(Z)
+        rows += [zr, zr]
+        cols += [np.arange(n, n + Z), np.arange(n + Z, n + 2 * Z)]
+        data += [np.ones(Z), -np.ones(Z)]
+        costs += [np.full(Z, SHED_PRICE), np.full(Z, -DUMP_PRICE)]
+        ub += [np.full(Z, np.inf), np.full(Z, np.inf)]
+        n += 2 * Z
         nx = n
         # flow = forward - backward; each part is +1 at its receiving zone, -1 at its sender
         fwd = np.arange(nx, nx + B)
@@ -399,6 +432,10 @@ def scenario_specs(opt: Options) -> dict[str, dict[str, Any]]:
             "blocks": {"SE3": [(se, b)], "SE4": [(bb, b)], "GER": [(de, b)]},
             "de_full": True,
         },
+        "s4": {
+            "blocks": {"SE3": [(se, b)], "SE4": [(bb, b)], "GER": [(de, b)]},
+            "cables_removed": {k: v[2] for k, v in C.CABLES_SINCE_2010.items()},
+        },
     }
     return {k: specs[k] for k in opt.scenarios}
 
@@ -430,9 +467,12 @@ def run(inp: DayInputs, opt: Options) -> dict[str, Any]:
     prices = {"actual": actual}
     flows = {"actual": inp.flows}
     for name, spec in scenario_specs(opt).items():
-        sp, sf = _solve(inp, spec, lo, hi)
+        slo, shi = lo, hi
+        if spec.get("cables_removed"):
+            slo, shi = remove_cables(lo, hi, spec["cables_removed"])
+        sp, sf = _solve(inp, spec, slo, shi)
         prices[name] = actual + (sp[:, rep] - base[:, rep])
-        flows[name] = np.clip(inp.flows + (sf - base_flows), lo, hi)
+        flows[name] = np.clip(inp.flows + (sf - base_flows), slo, shi)
     return {
         "day": inp.day,
         "resolution": inp.resolution,

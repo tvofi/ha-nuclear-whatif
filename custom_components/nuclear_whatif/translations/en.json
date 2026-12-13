@@ -99,7 +99,8 @@
         "s2": "S2 – S1 + Germany keeps its 2010 nuclear fleet",
         "s3": "S3 – S2 + Barsebäck 1–2",
         "s2_full": "S2-full – S1 + Germany without the Energiewende (2010 wind/solar, coal kept)",
-        "s3_full": "S3-full – S2-full + Barsebäck 1–2"
+        "s3_full": "S3-full – S2-full + Barsebäck 1–2",
+        "s4": "S4 – S3 without the cross-border cables built after 2010"
       }
     },
     "border_mode": {

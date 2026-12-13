@@ -146,6 +146,22 @@ BORDERS: dict[tuple[str, str], tuple[float, float]] = {
 }
 BORDER_LIST: tuple[tuple[str, str], ...] = tuple(BORDERS)
 
+# Cross-border cables commissioned after 2010 on modelled borders: border -> (name, year, MW).
+# Scenario S4 removes their share of the border's capacity. Cables to Great Britain (North Sea
+# Link, Viking Link) are not here: GB is not modelled and its flows stay as they are today.
+# The Great Belt link (DK1-DK2, 2010) is not after 2010 and is kept.
+CABLES_SINCE_2010: dict[tuple[str, str], tuple[str, int, float]] = {
+    ("SE3", "FI"): ("Fenno-Skan 2", 2011, 800),
+    ("FI", "EE"): ("Estlink 2", 2014, 650),
+    ("NO2", "DK1"): ("Skagerrak 4", 2014, 700),
+    ("LT", "PL"): ("LitPol Link", 2015, 500),
+    ("SE4", "LT"): ("NordBalt", 2016, 700),
+    ("DK1", "NL"): ("COBRAcable", 2019, 700),
+    ("NO2", "GER"): ("NordLink", 2020, 1400),
+    ("DK2", "GER"): ("Kriegers Flak CGS", 2020, 400),
+    ("GER", "BE"): ("ALEGrO", 2020, 1000),
+}
+
 # ---- Scenario capacity (net MW) ------------------------------------------------------
 SE_CLOSED_EXCL_BARSEBACK: dict[str, float] = {  # SE3
     "Oskarshamn 1": 473,
@@ -199,4 +215,5 @@ SCENARIOS: dict[str, str] = {
     "s3": "S2 + Barsebäck 1 & 2",
     "s2_full": "S1 + Germany without the Energiewende (nuclear, 2010 wind/solar, coal kept)",
     "s3_full": "S2-full + Barsebäck 1 & 2",
+    "s4": "S3 without the cross-border cables built after 2010",
 }

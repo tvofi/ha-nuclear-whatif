@@ -8,9 +8,23 @@
 [![Release](https://img.shields.io/github/v/release/tvofi/ha-nuclear-whatif)](https://github.com/tvofi/ha-nuclear-whatif/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+> [!WARNING]
+> **This is an experimental hobby project, built with AI.** Most of the code, the model and
+> the documentation were written with AI coding assistants (large language models), directed
+> by a person. AI-written code and text can look right and still be wrong. The calculations,
+> the reactor and cable figures, the dates, and how the data providers' terms are read may
+> all contain errors nobody has noticed. The tests were mostly written the same way, so they
+> may miss the same mistakes. No independent expert has reviewed any of it.
+>
+> The model is deliberately simple and rests on many assumptions (see
+> [methodology](docs/methodology.md#8-limitations-read-before-quoting-a-number)). Each
+> counterfactual scenario is a **thought experiment**. Treat the results as experiments or
+> entertainment, not as evidence of what prices would have been. More in the
+> [disclaimer](DISCLAIMER.md#2-an-experimental-hobby-project-built-with-ai).
+
 **What would today's electricity price be if Sweden had kept its closed reactors and Germany
 hadn't phased out nuclear power?** This Home Assistant integration shows today's actual
-day-ahead price next to model estimates for three "what-if" scenarios, for every Nordic and
+day-ahead price next to model estimates for several "what-if" scenarios, for every Nordic and
 Baltic bidding zone plus Germany, Poland and the Netherlands. It also keeps up to 60 days of
 history.
 
@@ -36,8 +50,13 @@ history.
 | **S3** | S2, plus Barsebäck 1–2 (closed 1999/2005) | +1.2 GW in SE4 |
 | S2-full *(optional)* | Like S2, but Germany also skips the rest of the *Energiewende*: wind and solar at 2010 levels, retired coal kept | |
 | S3-full *(optional)* | S2-full + Barsebäck | |
+| S4 *(optional)* | S3, but none of the cross-border cables built after 2010 exist: NordBalt, LitPol Link, NordLink, COBRAcable and ALEGrO, and the newer parts of Fenno-Skan, Estlink, Skagerrak and the Kriegers Flak link | −6.85 GW of cross-border capacity |
 
 All added reactors are assumed to be 90 % available (configurable) and to bid 5 €/MWh.
+S4 takes away the cables' capacity and changes nothing else. It shows how today's market
+would cope without them. It does not show how a market that never built them would have
+developed. The list of cables is in the
+[methodology](docs/methodology.md#s4-no-cables-built-after-2010).
 
 ## What you get
 
@@ -45,7 +64,7 @@ All added reactors are assumed to be 90 % available (configurable) and to bid 5 
   * The state is the price of the current 15-minute period, in €/MWh.
   * Attributes: `today` and `tomorrow` (lists of `start`/`end`/`value`, ready for chart cards), `average_today`, `min_today`, `max_today` and `change_vs_actual_today`.
   * An **"Actual"** sensor per zone shows the real day-ahead price, for comparison.
-* **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration.
+* **History for up to 60 days** as long-term statistics (`nuclear_whatif:se3_s1` and so on). It is backfilled in the background, even for days before you installed the integration. The same backfilled hours also go into each price sensor's own long-term statistics, for the time before the sensor existed, so they show in the sensor's history graph too. That graph shows hourly averages for those days and the recorded states from installation on.
 * **A "Model status" sensor** that shows `ready`, `calculating`, `calculating history` or `error`, with details as attributes.
 * Tomorrow's scenario prices once the day-ahead auction has been published (around 13:00 CET).
 * **A map card** that shows the price of every zone and the power flow on every border, for
@@ -119,7 +138,7 @@ machine-to-machine interface for registered users:
 
 The token is stored only in your Home Assistant and is removed from diagnostics. ENTSO-E has no
 two-month limit, so all 60 history days use their normal calibration window. ENTSO-E's terms
-apply (see the [disclaimer](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility)).
+apply (see the [disclaimer](DISCLAIMER.md#4-data-sources-and-their-terms-your-responsibility)).
 
 ### First run: please be patient
 
@@ -179,6 +198,16 @@ entities:
 See [docs/dashboards.md](docs/dashboards.md) for more examples, including today's curve with
 the `today` attribute.
 
+## Scenario savings with Heat Pump Cost Optimizer
+
+[Heat Pump Cost Optimizer](https://github.com/tvofi/heatpump_optimizer) plans an opt-in
+*Scenario savings* column on its Savings tab, which can use these scenario sensors as one of its
+price sources. That feature is not released yet. Until it is, there are two ways to estimate what
+heating your house would have cost at a scenario's prices: reprice the energy your heat pump
+actually used, or let a second optimizer entry that controls nothing plan on the scenario
+prices. Never price the entry that controls your heat pump on a scenario. See
+[docs/heat-pump-optimizer.md](docs/heat-pump-optimizer.md).
+
 ## How it works (short version)
 
 1. Today's actual day-ahead prices and cross-border flows are fetched from the Nord Pool data
@@ -204,6 +233,7 @@ behaviour.
 | *Model status* = `error`, `last_error` mentions 429 or timeout | A data provider is busy or rate-limiting. The integration retries automatically every 15 minutes. |
 | `last_error` mentions `access refused` or HTTP 401/403 | The data provider no longer serves this data openly. The integration waits 6 hours before trying again and never tries to get around a refusal. |
 | `no day-ahead prices published` | Prices for the day aren't available yet, or the data portal is down. |
+| A sensor's history starts at installation | Backfilled days appear in a sensor's history graph as hourly long-term statistics, not as recorded states. Restart Home Assistant once after updating so all stored days are written. The `nuclear_whatif:<zone>_<series>` statistics always hold all calculated days: use them in a *Statistics graph* card, or step through days on the map card. *Model status* shows how many days are calculated (`history_days_available`). |
 | SciPy fails to install | You are probably on 32-bit hardware, which is not supported. |
 | Something else | Download diagnostics from the integration page. They contain no price data. Then [open an issue](https://github.com/tvofi/ha-nuclear-whatif/issues). |
 
@@ -231,7 +261,7 @@ redistributed without written consent. The integration reads the same data-porta
 as Home Assistant's built-in Nord Pool integration, with a handful of slow requests per day.
 That is not a licence, and Nord Pool may block it at any time. You decide whether your use is
 allowed, and you must not republish the data or the results. See
-[DISCLAIMER.md](DISCLAIMER.md#3-data-sources-and-their-terms-your-responsibility).
+[DISCLAIMER.md](DISCLAIMER.md#4-data-sources-and-their-terms-your-responsibility).
 
 The map card's zone outlines are derived from [Natural Earth](https://www.naturalearthdata.com/)
 boundaries (public domain) by merging counties, so they are approximate.

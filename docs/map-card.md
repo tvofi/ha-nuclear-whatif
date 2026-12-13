@@ -60,7 +60,7 @@ All options can be set in the card editor.
 | Option | Default | Description |
 |---|---|---|
 | `title` | `Nordic prices · what if?` | Card title. Empty hides it. |
-| `scenario` | first calculated scenario | Series shown first: `actual`, `s1`, `s2`, `s3`, `s2_full` or `s3_full`. |
+| `scenario` | first calculated scenario | Series shown first: `actual`, `s1`, `s2`, `s3`, `s2_full`, `s3_full` or `s4`. |
 | `mode` | `price` | `price` or `delta` (change vs. actual). |
 | `zone` | first zone in the integration's settings | Zone shown in the side panel, e.g. `SE4`. |
 | `unit` | `eur_mwh` | `eur_mwh` (€/MWh) or `cent_kwh` (euro cent per kWh). |
@@ -102,7 +102,7 @@ If the card picker doesn't list the card, or a dashboard says
    Debugging → Reset frontend cache*, or pull down to refresh.
 4. **Check that the card is served.** Open
    `http://<your-home-assistant>:8123/nuclear_whatif_frontend/<version>/nuclear-whatif-map-card.js`
-   (for example `.../0.2.1/...`). If you get a 404, the integration is not loaded or not
+   (for example `.../0.3.0/...`). If you get a 404, the integration is not loaded or not
    updated: look under **Settings → System → Logs** for `nuclear_whatif`. At startup the
    integration logs *Map card (custom:nuclear-whatif-map-card) loaded from …*, and its
    diagnostics show the URL as `map_card_url`.

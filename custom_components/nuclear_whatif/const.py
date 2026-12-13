@@ -8,7 +8,7 @@ from .engine.const import REPORT_ZONES, SCENARIOS
 
 DOMAIN: Final = "nuclear_whatif"
 NAME: Final = "Nuclear What-If Prices"
-VERSION: Final = "0.2.1"
+VERSION: Final = "0.3.0"
 REPO_URL: Final = "https://github.com/tvofi/ha-nuclear-whatif"
 USER_AGENT: Final = f"ha-nuclear-whatif/{VERSION} (+{REPO_URL})"
 # The bundled map card is served from a versioned URL, so updates bypass browser caches.
@@ -52,6 +52,7 @@ SERIES_LABEL: Final = {
     "s3": "S3",
     "s2_full": "S2-full",
     "s3_full": "S3-full",
+    "s4": "S4",
 }
 
 UNIT: Final = "EUR/MWh"

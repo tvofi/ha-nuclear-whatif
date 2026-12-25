@@ -1,4 +1,6 @@
 pytest-homeassistant==2026.12.2
+# as Home Assistant 2026.12 pins it; newer ones break the test plugin (daily CI red since 2026-12-21)
+habluetooth==7.2.1
 scipy>=1.18.1
 defusedxml>=0.7.1
 ruff==0.17.7

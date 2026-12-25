@@ -8,7 +8,7 @@ import logging
 from typing import Any, Protocol
 
 from . import cache as K, const as C
-from .api import AccessDenied, DataClient
+from .api import AccessDenied, ApiError, DataClient
 from .model import calibration_days
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,13 +63,18 @@ async def ensure_data(
     flow_days: list[dt.date] | None = None,
     progress: Progress | None = None,
     source: DayAheadSource | None = None,
-) -> None:
+    allow_outage: bool = False,
+) -> str | None:
     """Fetch everything needed to model `targets` (and their calibration windows).
 
     Day-ahead flows are fetched only for `flow_days` (default: all targets), so a long
     backfill can prefetch the slow Energy-Charts history in one go and then fetch
     flows day by day. With `source` (e.g. ENTSO-E), day-ahead prices and flows come from
     there instead of the Nord Pool data portal.
+
+    With `allow_outage`, an Energy-Charts outage is not fatal as long as the cache holds
+    enough generation history: the error text is returned instead of raised, and the caller
+    decides what can be modelled without the missing data. Returns None when all is there.
     """
     say = progress or (lambda _m: None)
     earliest = earliest_day(today, source)
@@ -122,6 +127,38 @@ async def ensure_data(
             continue
         K.ingest_np_flows(cache, key, payloads)
 
+    try:
+        await _ensure_energy_charts(
+            client, cache, targets, need_hist, need_all, today, de_full, say, source
+        )
+    except AccessDenied:
+        raise
+    except ApiError as err:
+        if not allow_outage or not has_enough_history(cache, need_hist):
+            raise
+        return str(err)
+    return None
+
+
+def has_enough_history(cache: dict, days: list[dt.date]) -> bool:
+    """Whether every country has stored generation for at least half of `days`."""
+    return all(
+        2 * sum(d.isoformat() in cache["ec_power"].get(c, {}) for d in days) >= len(days)
+        for c in C.COUNTRIES
+    )
+
+
+async def _ensure_energy_charts(
+    client: DataClient,
+    cache: dict,
+    targets: list[dt.date],
+    need_hist: list[dt.date],
+    need_all: list[dt.date],
+    today: dt.date,
+    de_full: bool,
+    say: Progress,
+    source: DayAheadSource | None,
+) -> None:
     # Energy-Charts generation: one request per country covering all missing days.
     for country in C.COUNTRIES:
         store = cache["ec_power"].setdefault(country, {})

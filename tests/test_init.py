@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
@@ -20,6 +20,7 @@ from custom_components.nuclear_whatif.const import (
 )
 from custom_components.nuclear_whatif.diagnostics import async_get_config_entry_diagnostics
 from custom_components.nuclear_whatif.engine.api import ApiError
+from custom_components.nuclear_whatif.websocket import build_map_data
 
 OPTIONS = {
     CONF_ZONES: ["SE3", "SE4"],
@@ -144,6 +145,77 @@ async def test_tomorrow_and_errors(
         coord.cache["np_prices"].clear()
         with pytest.raises(ApiError, match="boom"):
             await coord._step()
+
+
+async def test_energy_charts_outage(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, no_worker, fake_client
+) -> None:
+    """With stored history an outage gives provisional results, replaced when it is over."""
+    freezer.move_to("2026-12-12T09:07:00+00:00")
+    entry = MockConfigEntry(
+        domain=DOMAIN, options={**OPTIONS, CONF_SCENARIOS: ["s1", "s2_full"], CONF_HISTORY_DAYS: 0}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+
+    def down():
+        names = ("ec_public_power", "ec_price", "ec_forecast_de")
+        err = ApiError("HTTP 503")
+        return patch.multiple(type(fake_client), **{n: AsyncMock(side_effect=err) for n in names})
+
+    # nothing stored: the error is still reported
+    with down(), pytest.raises(ApiError, match="503"):
+        await coord._step()
+
+    assert await coord._step() is False
+    assert coord.outage is None
+    assert set(coord.results["2026-12-12"]["prices"]) == {"actual", "s1", "s2_full"}
+
+    freezer.move_to("2026-12-13T09:07:00+00:00")
+    with down():
+        assert await coord._step() is False
+        first = coord.results["2026-12-13"]
+        assert await coord._step() is False
+    assert coord.results["2026-12-13"] is first  # not calculated again while it is down
+    assert coord.status == "ready"
+    assert "provisional" in coord.status_detail
+    assert "503" in coord.outage
+    assert first["provisional"] is True
+    assert set(first["prices"]) == {"actual", "s1"}
+    data = build_map_data(coord, None)
+    assert data["available"] is True
+    assert [s["key"] for s in data["series"]] == ["actual", "s1"]
+    coord.async_update_listeners()
+    await hass.async_block_till_done()
+    price = "sensor.nuclear_what_if_prices_se3_"
+    assert hass.states.get(price + "s1_price").state not in ("unavailable", "unknown")
+
+    # the service is back
+    assert await coord._step() is False
+    assert coord.outage is None
+    assert coord.status_detail == ""
+    assert "provisional" not in coord.results["2026-12-13"]
+    assert set(coord.results["2026-12-13"]["prices"]) == {"actual", "s1", "s2_full"}
+
+
+async def test_provisional_past_day_is_recalculated(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, no_worker, fake_client
+) -> None:
+    freezer.move_to("2026-12-12T09:07:00+00:00")
+    entry = await _setup(hass)
+    coord = entry.runtime_data
+    while await coord._step():
+        pass
+    coord.results["2026-12-12"]["provisional"] = True
+    freezer.move_to("2026-12-13T09:07:00+00:00")
+    while await coord._step():
+        pass
+    past = coord.results["2026-12-12"]
+    assert "provisional" not in past
+    assert past["resolution"] == 900
+    assert coord.status == "ready"
 
 
 async def test_worker_survives_errors(hass: HomeAssistant, fake_client) -> None:

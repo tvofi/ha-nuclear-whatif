@@ -61,6 +61,8 @@ def build_map_data(coordinator, day: str | None) -> dict[str, Any]:
     if not result or "prices" not in result:
         out["available"] = False
         return out
+    # a provisional day (data provider down) may lack some scenarios
+    out["series"] = [s for s in out["series"] if s["key"] in result["prices"]]
     out |= {
         "available": True,
         "resolution": result["resolution"],

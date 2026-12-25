@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import logging
 import random
@@ -36,7 +37,7 @@ from .const import (
     UPDATE_INTERVAL_S,
     USER_AGENT,
 )
-from .engine import cache as K, model, service
+from .engine import cache as K, const as C, model, service
 from .engine.api import AccessDenied, ApiError, DataClient
 from .engine.entsoe import EntsoeSource
 from .sources import HaNordPoolPrices
@@ -81,6 +82,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.status = "starting"
         self.status_detail = ""
         self.last_error: str | None = None
+        self.outage: str | None = None  # Energy-Charts is down, results are provisional
         self.source_name = str(opts.get(CONF_SOURCE, DEFAULT_SOURCE))
         raw = DataClient(async_get_clientsession(hass), USER_AGENT)
         self.source: EntsoeSource | None = None
@@ -152,7 +154,7 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pause = UPDATE_INTERVAL_S + random.uniform(0, 120)  # spread installs apart
             try:
                 more = await self._step()
-                self.last_error = None
+                self.last_error = self.outage
             except AccessDenied as err:
                 # The provider refuses current data: do not hammer it, try again much later.
                 self.last_error = f"access refused by data provider: {err}"
@@ -184,15 +186,17 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now_cet = dt_util.utcnow().astimezone(K.CET)
         de_full = any(s.endswith("_full") for s in self.scenarios)
 
+        self.outage = None
         current = [today]
         if now_cet.hour >= TOMORROW_AFTER_HOUR_CET:
             current.append(today + dt.timedelta(days=1))
         for day in current:
             key = day.isoformat()
-            if key in self.results and self.results[key]["resolution"] < 3600:
+            old = self.results.get(key)
+            if old and old["resolution"] < 3600 and not old.get("provisional"):
                 continue
             self.status = "calculating"
-            await service.ensure_data(
+            outage = await service.ensure_data(
                 self.client,
                 self.cache,
                 [day],
@@ -200,13 +204,17 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 de_full=de_full,
                 progress=self._progress,
                 source=self.source,
+                allow_outage=True,
             )
+            self.outage = outage or self.outage
             await self._cache_store.async_save(self.cache)
             if key not in self.cache["np_prices"] or not self.cache["np_prices"][key]["ts"]:
                 if day == today:
                     raise model.ModelError(f"no day-ahead prices published for {key}")
                 continue  # tomorrow not published yet
-            await self._compute(day, 900, de_full)
+            if outage and old and old.get("provisional"):
+                continue  # still down, nothing new to calculate with
+            await self._compute(day, 900, de_full, provisional=bool(outage))
 
         # Hours that have started since the last cycle (today, and the end of yesterday
         # just after midnight) are added to the long-term statistics. Idempotent.
@@ -217,11 +225,20 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass, result, self.zones, [ACTUAL, *self.scenarios], self._entry_id
                 )
 
+        if self.outage:
+            _LOGGER.info("Energy-Charts is unavailable, using stored data: %s", self.outage)
+            self._prune(today)
+            self.status = "ready"
+            self.status_detail = (
+                "provisional: Energy-Charts is unavailable, stored generation data used"
+            )
+            return False
+
         earliest = service.earliest_day(today, self.source)
         missing = [
             today - dt.timedelta(days=k)
             for k in range(1, self.history_days + 1)
-            if (today - dt.timedelta(days=k)).isoformat() not in self.results
+            if self._needs_history(today - dt.timedelta(days=k))
             and today - dt.timedelta(days=k) >= earliest
         ]
         self._prune(today)
@@ -251,10 +268,14 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             source=self.source,
         )
         await self._cache_store.async_save(self.cache)
+        old = self.results.get(day.isoformat())
         try:
-            await self._compute(day, 3600, de_full)
+            await self._compute(day, old["resolution"] if old else 3600, de_full)
         except model.ModelError as err:
             _LOGGER.info("Skipping %s: %s", day, err)
+            if old:  # keep the provisional result, but do not try again
+                old.pop("provisional", None)
+                return True
             self.results[day.isoformat()] = {
                 "day": day.isoformat(),
                 "resolution": 3600,
@@ -262,21 +283,46 @@ class WhatIfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
         return True
 
-    async def _compute(self, day: dt.date, resolution: int, de_full: bool) -> None:
+    def _needs_history(self, day: dt.date) -> bool:
+        result = self.results.get(day.isoformat())
+        return result is None or bool(result.get("provisional"))
+
+    def _computable(self, key: str) -> model.Options:
+        """The options without the scenarios whose German forecast for `key` is missing."""
+        forecast = self.cache["de_forecast"].get(key, {})
+        if self.cache.get("de_installed") and all(
+            (forecast.get(ptype) or {}).get("ts") for _, ptype in C.DE_VRE_COLUMNS
+        ):
+            return self.model_options
+        return dataclasses.replace(
+            self.model_options,
+            scenarios=tuple(s for s in self.scenarios if not s.endswith("_full")),
+        )
+
+    async def _compute(
+        self, day: dt.date, resolution: int, de_full: bool, *, provisional: bool = False
+    ) -> None:
         self._progress(f"modelling {day}")
         key = day.isoformat()
+        options = self._computable(key) if provisional else self.model_options
+        with_full = de_full and any(s.endswith("_full") for s in options.scenarios)
 
         def work() -> dict[str, Any]:
             inp = model.build_inputs(
                 self.cache,
                 key,
                 resolution,
-                de_full=de_full,
+                de_full=with_full,
                 earliest=service.earliest_day(self._today(), self.source).isoformat(),
             )
-            return model.run(inp, self.model_options)
+            return model.run(inp, options)
 
         result = await self.hass.async_add_executor_job(work)
+        if provisional:
+            result["provisional"] = True
+            result["notes"].append(
+                "Energy-Charts is unavailable: supply curves use older stored generation data"
+            )
         self.results[key] = result
         await self._results_store.async_save({"signature": self.signature, "days": self.results})
         await async_import_day(

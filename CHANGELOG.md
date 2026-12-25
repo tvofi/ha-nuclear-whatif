@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
+### Fixed
+- An outage of Energy-Charts no longer leaves the map card and all price sensors without data. As long as at least half of the four-week calibration window is stored, the day is calculated with the stored generation data, marked as provisional in the *Model status* sensor, and calculated again when the service is back. The two *no Energiewende* scenarios need the day's German forecast and stay unavailable until then.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

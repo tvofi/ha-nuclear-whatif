@@ -3,5 +3,5 @@ pytest-homeassistant==2026.12.2
 habluetooth==7.2.1
 scipy>=1.18.1
 defusedxml>=0.7.1
-ruff==0.17.7
+ruff==0.17.8
 pytest-cov
